@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Dino Dig Math</title>
+<meta name="claude:search" content="Dino Dig Math is a dinosaur-themed math game for 4th graders. Kids dig up fossils by solving multiplication, big-number addition and subtraction, division, fraction and rounding questions, then hatch dinosaurs to collect. It has a warm sandstone look with textured scales, gentle hints and no penalties, like a kids’ educational app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--ink:#3d2a17;--c1:#fff1cc;--c2:#e6c68a;--bg1:#f3d38a;--bg2:#cf8f46;--g:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .1 0 0 0 .45 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--ink:#f6e6c4;--c1:#6a5037;--c2:#43301f;--bg1:#2f4430;--bg2:#141d16}}
+:root[data-theme=dark]{--ink:#f6e6c4;--c1:#6a5037;--c2:#43301f;--bg1:#2f4430;--bg2:#141d16}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{margin:0;min-height:100%}
+[hidden]{display:none!important}
+body{font:500 1.05rem/1.35 Fredoka,"Trebuchet MS",system-ui,sans-serif;color:var(--ink);background:linear-gradient(var(--bg1),var(--bg2)) fixed}
+.bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1;opacity:.5;mix-blend-mode:multiply;pointer-events:none}
+main{max-width:600px;margin:0 auto;padding:14px 14px 40px}
+h1{margin:6px 0 2px;text-align:center;font-size:2.3rem;text-shadow:0 2px 0 #fff6,0 -1px 0 #0003}
+h2,h3{margin:.4em 0}
+.sub{text-align:center;margin:0 0 16px}
+.st{background:var(--g),linear-gradient(150deg,var(--c1),var(--c2));border:2px solid #0002;border-radius:20px;box-shadow:inset 0 2px 0 #fff7,inset 0 -8px 14px #0002,0 5px 0 #0003,0 12px 18px #0003}
+.sk{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 14px;padding:12px 14px;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.sk:active,.ch:active{transform:translateY(3px)}
+.sk i{font-size:2.2rem;font-style:normal}.sk b{display:block;font-size:1.2rem}.sk small{opacity:.8}
+.sk span{margin-left:auto;color:#d9901a;font-size:1.3rem;letter-spacing:2px;text-shadow:0 1px 0 #0004}
+.hd{margin:20px 4px 8px}
+.shelf{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px}
+.shelf svg{width:100%}.shelf small{display:block;text-align:center;font-size:.78rem}
+.lock{filter:brightness(0) opacity(.28)}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.bk{font:inherit;color:inherit;padding:8px 14px;cursor:pointer}
+.bones{margin-left:auto;font-size:1.25rem;letter-spacing:2px}.bones s{text-decoration:none;opacity:.25;filter:grayscale(1)}
+#q{padding:22px 14px;text-align:center;font-size:2.2rem;font-weight:700;margin-bottom:16px}
+#q small{display:block;font-size:1.05rem;font-weight:500;opacity:.85;margin-bottom:8px}
+#q svg{display:block;margin:6px auto}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ch{padding:18px 6px;color:inherit;font:inherit;font-size:1.7rem;font-weight:700;line-height:1.1;cursor:pointer}
+.ch.ok{background:linear-gradient(#8fe08a,#2f9a4d);color:#fff}
+.ch.no{opacity:.45;transform:scale(.95);animation:wob .3s}
+@keyframes wob{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#fb{min-height:2.8em;margin:14px 4px 6px;text-align:center;font-weight:700}
+.hint{padding:10px 14px;font-size:1rem}
+.go{display:block;margin:14px auto 0;padding:14px 28px;font:inherit;font-size:1.3rem;font-weight:700;color:#fff;background:linear-gradient(#ff8a4c,#e2572b);border:0;border-radius:18px;box-shadow:0 5px 0 #8f2e10,0 10px 16px #0004;cursor:pointer}
+.go.alt{background:linear-gradient(#5db36a,#2f8f4e);box-shadow:0 5px 0 #1b5a30,0 10px 16px #0004}
+#wbox{text-align:center;padding:18px;min-height:340px}
+.egg{width:130px;margin:30px auto;display:block;animation:shk .3s infinite alternate}
+@keyframes shk{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+.pop{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+.pop svg{width:min(86%,330px)}
+.stars{font-size:2rem;color:#d9901a;text-shadow:0 1px 0 #0004;letter-spacing:4px}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.1;margin:0 .15em;font-size:.9em}
+.fr b,.fr i{font-style:normal;padding:0 .2em}.fr b{border-bottom:.09em solid}
+@media(prefers-reduced-motion:reduce){.egg,.ch.no,.pop{animation:none}}
+</style></head><body>
+<svg class="bg" aria-hidden="true"><filter id="sand" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".012 .02" numOctaves="4" seed="8" result="n"/><feDiffuseLighting in="n" surfaceScale="5" lighting-color="#ffe9b8"><feDistantLight azimuth="225" elevation="48"/></feDiffuseLighting></filter><rect width="100%" height="100%" filter="url(#sand)"/></svg>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+<filter id="skin" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="turbulence" baseFrequency=".09" numOctaves="2" seed="5" result="n"/><feDiffuseLighting in="n" surfaceScale="3" diffuseConstant="1.3" lighting-color="#fff" result="l"><feDistantLight azimuth="235" elevation="52"/></feDiffuseLighting><feComposite in="l" in2="SourceGraphic" operator="in" result="m"/><feBlend in="SourceGraphic" in2="m" mode="multiply"/></filter></defs>
+<symbol id="d0" viewBox="0 0 200 120"><g stroke="#0006" stroke-width="2" stroke-linejoin="round"><g filter="url(#skin)"><path fill="#5d8f45" d="M52 66Q14 72 8 100Q34 88 56 84Z"/><rect fill="#4f7c3a" x="56" y="82" width="18" height="30" rx="8"/><rect fill="#4f7c3a" x="108" y="82" width="18" height="30" rx="8"/><ellipse fill="#6a9a4a" cx="92" cy="68" rx="52" ry="30"/><rect fill="#5d8f45" x="82" y="84" width="18" height="28" rx="8"/><rect fill="#5d8f45" x="132" y="84" width="18" height="28" rx="8"/><ellipse fill="#b8603a" cx="140" cy="62" rx="22" ry="28"/><ellipse fill="#6a9a4a" cx="156" cy="74" rx="26" ry="18"/></g><path fill="#f6ebc8" d="M154 62L170 72L194 54Z"/><path fill="#f6ebc8" d="M146 60L160 68L184 38Z"/><path fill="#f6ebc8" d="M170 80L182 86L192 72Z"/></g><circle cx="160" cy="72" r="4" fill="#fff"/><circle cx="161" cy="72" r="2" fill="#222"/></symbol>
+<symbol id="d1" viewBox="0 0 200 120"><g stroke="#0006" stroke-width="2" stroke-linejoin="round"><g filter="url(#skin)"><path fill="#4f80ae" d="M46 76Q12 82 6 108Q34 98 52 94Z"/><rect fill="#4a77a3" x="48" y="88" width="18" height="26" rx="8"/><rect fill="#4a77a3" x="96" y="88" width="18" height="26" rx="8"/><ellipse fill="#5b8fbf" cx="84" cy="78" rx="44" ry="26"/><rect fill="#5b8fbf" x="74" y="90" width="18" height="24" rx="8"/><rect fill="#5b8fbf" x="118" y="90" width="18" height="24" rx="8"/><path fill="#5b8fbf" d="M110 66Q132 60 136 26L152 28Q150 70 124 94Z"/><ellipse fill="#5b8fbf" cx="156" cy="22" rx="15" ry="9"/></g></g><circle cx="162" cy="19" r="3.5" fill="#fff"/><circle cx="163" cy="19" r="1.8" fill="#222"/></symbol>
+<symbol id="d2" viewBox="0 0 200 120"><g stroke="#0006" stroke-width="2" stroke-linejoin="round"><g filter="url(#skin)"><path fill="#d65a3a" d="M52 58L64 28L80 54ZM78 52L94 20L110 48ZM106 48L122 18L136 50ZM130 54L142 30L152 60Z"/><path fill="#b97c28" d="M44 70Q12 74 4 98Q32 92 50 86Z"/><rect fill="#b97c28" x="58" y="92" width="18" height="22" rx="8"/><rect fill="#b97c28" x="116" y="92" width="18" height="22" rx="8"/><ellipse fill="#c98f35" cx="96" cy="74" rx="56" ry="28"/><path fill="#c98f35" d="M136 62Q152 66 154 82L138 90Z"/><ellipse fill="#c98f35" cx="156" cy="88" rx="16" ry="10"/></g><path fill="#f6ebc8" d="M14 92L4 78L24 86ZM28 88L24 74L38 84Z"/></g><circle cx="161" cy="85" r="3.5" fill="#fff"/><circle cx="162" cy="85" r="1.8" fill="#222"/></symbol>
+<symbol id="d3" viewBox="0 0 200 120"><g stroke="#0006" stroke-width="2" stroke-linejoin="round"><g filter="url(#skin)" fill="#b04a2c"><path d="M54 60Q14 62 4 94Q38 84 62 82Z"/><ellipse cx="94" cy="68" rx="44" ry="30" transform="rotate(-10 94 68)"/><path d="M120 52Q134 40 140 36L142 64Q130 70 118 74Z"/><ellipse cx="92" cy="90" rx="18" ry="20" fill="#9c4026"/><rect x="84" y="98" width="16" height="14" rx="5" fill="#9c4026"/><ellipse cx="96" cy="112" rx="18" ry="6" fill="#9c4026"/><ellipse cx="152" cy="34" rx="30" ry="18"/><ellipse cx="152" cy="48" rx="26" ry="8" fill="#8f3820"/></g><path fill="#f7efd6" d="M140 42l4 8 4-8zM152 42l4 8 4-8zM164 42l4 8 4-8z"/><path fill="#b04a2c" d="M128 74Q144 74 150 86L143 88Q138 82 126 82Z"/></g><circle cx="156" cy="28" r="4" fill="#fff"/><circle cx="157" cy="28" r="2" fill="#222"/></symbol>
+</svg>
+<main>
+<section id="home"><h1>🦕 Dino Dig Math</h1><p class="sub">Every right answer digs up a fossil. Every mistake is just another shovel. No timers and nothing to lose, so you’ve got this!</p><div id="sks"></div><h2 class="hd">Your dino collection</h2><div class="st shelf" id="shelf"></div></section>
+<section id="play" hidden><div class="top"><button class="st bk" onclick="home()">◂ Back</button><b id="t"></b><span class="bones" id="bn"></span></div><div class="st" id="q"></div><div class="grid" id="cs"></div><p id="fb"></p><div class="st hint" id="h" hidden></div><button class="go" id="nx" hidden></button></section>
+<section id="win" hidden><div class="st" id="wbox"></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),P=a=>a[R(0,a.length-1)],F=n=>typeof n=="number"?n.toLocaleString("en-US"):n,sh=a=>a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+const fr=(n,d)=>`<span class="fr"><b>${n}</b><i>${d}</i></span>`;
+const bar=(n,k)=>`<svg viewBox="0 0 ${n*36+4} 44" width="${Math.min(300,n*36+4)}">`+[...Array(n)].map((_,i)=>`<rect x="${i*36+2}" y="2" width="34" height="40" rx="6" fill="${i<k?"#c8872f":"none"}" stroke="currentColor" stroke-width="3"/>`).join("")+"</svg>";
+const SK=[{id:"mul",e:"🦖",n:"Roar Times",d:"Multiplication"},{id:"add",e:"🦴",n:"Big Bone Numbers",d:"Adding and subtracting big numbers"},{id:"div",e:"🥚",n:"Nest Sharing",d:"Division"},{id:"fra",e:"🌋",n:"Fraction Fossils",d:"Fractions"},{id:"rnd",e:"🪨",n:"Rounding Rocks",d:"Place value and rounding"}];
+const D=[["Triceratops","Its name means “three-horned face.” The big bony frill helped protect its neck."],["Brachiosaurus","Its long neck could reach treetops about as high as a four-story building."],["Stegosaurus","It was about as long as a bus, but its brain was only about the size of a lime."],["T. rex","Its bite was one of the strongest of any land animal ever. It could crunch bone."]];
+const PR=["Roar-some!","Fossil found!","You dug it!","T-rific!","Dino-mite!","Big brain power!"];
+const G={
+mul:l=>{const a=l<1?P([2,5,10,3,4]):l<2?R(3,9):R(12,25),b=l<2?R(2,l?12:10):R(3,9),x=a*b;return{q:`${a} × ${b}`,a:x,d:[x+a,x-a,x+b,x-b,x+10,x-10],h:l<2?`Skip count by ${a}: ${[1,2,3,4].map(i=>a*i).join(", ")}… keep going ${b} times.`:`Split it up: ${a} × ${b} = ${a-a%10} × ${b} + ${a%10} × ${b}.`}},
+add:l=>{const m=[[20,99],[200,999],[2000,9999]][l],s=R(0,1);let a=R(...m),b=R(...m);if(s&&b>a)[a,b]=[b,a];const x=s?a-b:a+b;return{q:`${F(a)} ${s?"−":"+"} ${F(b)}`,a:x,d:[x+10,x-10,x+100,x-100,x+1000,x-1000],h:`Line up the digits. Start at the ones place and ${s?"borrow":"carry"} when you need to.`}},
+div:l=>{const b=R(2,l?9:5),n=l?R(3,l>1?20:12):R(2,10),r=l>1?R(1,b-1):0,a=b*n+r,w=P(["dino eggs","fossil bones","dino cookies","ferns"]);return{q:`<small>${a} ${w} are shared equally into ${b} nests.</small>${r?"How many in each nest, and how many are left over?":"How many in each nest?"}`,a:r?`${n} R ${r}`:n,d:r?[`${n+1} R ${r}`,`${n-1} R ${r}`,`${n} R ${r>1?r-1:r+1}`,`${n} R ${r+2}`,`${r} R ${n}`]:[n+1,n-1,n+2,n-2,b],h:`Think backwards: ${b} × ? = ${a-r}${r?`, with ${r} left over.`:"."}`}},
+fra:l=>{const t=P(l<1?["r","r","e"]:["r","e","a"]),d=P(l<2?[2,3,4,5,6,8]:[4,6,8,10,12]);
+if(t=="r"){const k=R(1,d-1);return{q:`<small>How much of the fossil is dug up?</small>${bar(d,k)}`,a:fr(k,d),d:[fr(d-k,d),fr(k,d+1),fr(d,k),fr(k+1,d)],h:`Count the shaded pieces (${k}) and all the pieces (${d}). Shaded goes on top, total goes on the bottom.`}}
+if(t=="e"){const dd=P([2,3,4,5]),n=R(1,dd-1),m=P([2,3,4]);return{q:`<small>Find the missing number.</small>${fr(n,dd)} = ${fr("?",dd*m)}`,a:n*m,d:[n*m+1,n*m-1,n+m,dd*m,n+dd],h:`Multiply the top AND the bottom by ${m}. The bottom: ${dd} × ${m} = ${dd*m}. So the top is ${n} × ${m}.`}}
+const a=R(1,d-2),b=R(1,d-1-a);return{q:`<small>Add the fossil pieces.</small>${fr(a,d)} + ${fr(b,d)}`,a:fr(a+b,d),d:[fr(a+b,d*2),fr(a+b+1,d),fr(a+b,d+1),fr(a*b+7,d)],h:`The pieces are the same size! Just add the tops: ${a} + ${b} = ${a+b}. The bottom stays ${d}.`}},
+rnd:l=>{if(l&&R(0,2)==0){let s,i,g;do{s=String(R(1000,9999));i=R(0,3);g=s[i]}while(g=="0"||s.split(g).length!=2);return{q:`<small>What is the value of the <b>${g}</b> in</small>${F(+s)}?`,a:g*10**(3-i),d:[1,10,100,1000].map(m=>g*m),h:`Every digit has a place: ones, tens, hundreds, thousands. This ${g} is in the ${["thousands","hundreds","tens","ones"][i]} place.`}}
+const p=10**(l+1);let n;do n=l<1?R(11,98):l<2?R(101,998):R(1001,9998);while(n%p==0);const x=Math.round(n/p)*p,rd=Math.floor(n/(p/10))%10;return{q:`<small>Round to the nearest ${p}.</small>${F(n)}`,a:x,d:[x+p,x-p,Math.floor(n/p)*p,Math.ceil(n/p)*p,x+2*p],h:`Look at the ${["ones","tens","hundreds"][l]} digit. It’s a ${rd}. ${rd>=5?"5 or more, so round UP.":"Less than 5, so round DOWN."}`}}};
+function build(g){const A=F(g.a),s=new Set([A]),o=[];for(const d of g.d){const v=F(d);if(!s.has(v)&&!(typeof d=="number"&&d<0)){s.add(v);o.push(v)}}if(typeof g.a=="number")for(let i=1;o.length<3;i++){const v=F(g.a+i);if(!s.has(v)){s.add(v);o.push(v)}}g.A=A;g.c=sh([A,...o.slice(0,3)]);return g}
+let S=Object.assign({d:{},s:{},n:0},(()=>{try{return JSON.parse(localStorage.getItem("dinodig"))||{}}catch(e){return{}}})()),cur,lvl,qn,first,tries,Q;
+const sv=()=>{try{localStorage.setItem("dinodig",JSON.stringify(S))}catch(e){}};
+const show=id=>{["home","play","win"].forEach(x=>$("#"+x).hidden=x!=id);scrollTo(0,0)};
+function home(){$("#sks").innerHTML=SK.map((k,i)=>`<button class="st sk" onclick="go(${i})"><i>${k.e}</i><div><b>${k.n}</b><small>${k.d}</small></div><span>${"★".repeat(S.s[k.id]||0)||"☆"}</span></button>`).join("");$("#shelf").innerHTML=D.map((d,i)=>`<div><svg class="${i<S.n?"":"lock"}" viewBox="0 0 200 120"><use href="#d${i}"/></svg><small>${i<S.n?d[0]:"???"}</small></div>`).join("");show("home")}
+function go(i){cur=SK[i];lvl=Math.min(2,S.d[cur.id]||0);qn=0;first=0;$("#t").textContent=cur.n;next();show("play")}
+function bones(){$("#bn").innerHTML=[...Array(6)].map((_,i)=>i<qn?"🦴":"<s>🦴</s>").join("")}
+function next(){tries=0;Q=build(G[cur.id](lvl));$("#q").innerHTML=Q.q;$("#cs").innerHTML=Q.c.map((c,i)=>`<button class="st ch" data-i="${i}">${c}</button>`).join("");$("#fb").textContent="Pick the answer that digs up the fossil!";$("#h").hidden=true;$("#nx").hidden=true;bones()}
+$("#cs").onclick=e=>{const b=e.target.closest(".ch");if(!b||b.disabled)return;if(Q.c[+b.dataset.i]==Q.A){qn++;if(!tries)first++;document.querySelectorAll(".ch").forEach(x=>x.disabled=true);b.classList.add("ok");$("#fb").textContent=P(PR)+(tries?" You figured it out!":" First try!");$("#h").hidden=true;bones();const n=$("#nx");n.hidden=false;n.textContent=qn>=6?"Hatch the egg! 🥚":"Dig the next one ▸"}else{tries++;b.disabled=true;b.classList.add("no");$("#fb").textContent=P(["Almost! Every shovel gets you closer.","Good try! Peek at the hint.","Not yet, but you’ve got this!"]);const h=$("#h");h.innerHTML="💡 "+Q.h;h.hidden=false}};
+$("#nx").onclick=()=>qn>=6?win():next();
+const EGG=`<svg class="egg" viewBox="0 0 100 120"><g filter="url(#skin)" stroke="#0005" stroke-width="2"><ellipse cx="50" cy="68" rx="38" ry="50" fill="#eadcb8"/></g><g fill="#8a6a3a" opacity=".5"><circle cx="34" cy="50" r="5"/><circle cx="62" cy="72" r="6"/><circle cx="44" cy="90" r="4"/><circle cx="66" cy="44" r="3"/></g><path d="M30 70l12-8 8 10 10-10 10 8" fill="none" stroke="#5a3d1a" stroke-width="3"/></svg>`;
+function win(){const st=first>=5?3:first>=3?2:1,id=cur.id;S.d[id]=(S.d[id]||0)+1;S.s[id]=Math.max(S.s[id]||0,st);const nw=S.n<D.length,i=nw?S.n++:R(0,D.length-1);sv();show("win");$("#wbox").innerHTML=EGG+"<h2>Something is moving…</h2>";
+const m=(first>=5?"You’re crushing it!":first>=3?"Great work, you get stronger every dig!":"Every dig makes your brain stronger, and you finished it!")+(S.d[id]<=2?" The next dig has a new challenge level.":"");
+setTimeout(()=>{$("#wbox").innerHTML=`<div class="pop"><h2>${nw?"It hatched!":"A fossil friend!"}</h2><svg viewBox="0 0 200 120"><use href="#d${i}"/></svg><h3>${D[i][0]}</h3><p>${D[i][1]}</p><div class="stars">${"★".repeat(st)}${"☆".repeat(3-st)}</div><p>${first} of 6 on the first try. ${m}</p><button class="go" onclick="go(${SK.indexOf(cur)})">Dig again</button><button class="go alt" onclick="home()">Dig sites</button></div>`},1700)}
+home();
+</script></body></html>
