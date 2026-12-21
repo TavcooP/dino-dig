@@ -10,7 +10,8 @@ const { startServer } = await import(new URL('./serve.mjs', import.meta.url).hre
 const [,, query, tag, w, h, stepsFile, webgl = ''] = process.argv;
 const OUT = (process.env.OUT || '/tmp/dino-dig-shots') + '/';
 fs.mkdirSync(OUT, { recursive: true });
-const server = await startServer(8096, new URL('..', import.meta.url).pathname);
+const PORT = +(process.env.PORT || 8096);
+const server = await startServer(PORT, new URL('..', import.meta.url).pathname);
 const browser = await chromium.launch(webgl ? {} : { channel: 'chromium', args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--enable-unsafe-swiftshader'] });
 const mobile = +w < 600;
 const page = await browser.newPage({ viewport: { width: +w, height: +h }, hasTouch: mobile, isMobile: mobile });
@@ -20,7 +21,7 @@ const T = () => ((Date.now() - t0) / 1000).toFixed(0) + 's';
 page.on('console', (m) => { if (m.type() !== 'debug') logs.push(`${T()} ${m.type()}: ${m.text()}`); });
 page.on('pageerror', (e) => logs.push(`${T()} PAGEERROR: ${e.message}\n${e.stack}`));
 page.on('response', (r) => { if (r.status() >= 400) logs.push(`${T()} HTTP ${r.status()} ${r.url()}`); });
-await page.goto(`http://localhost:8096/index.html?${query}`);
+await page.goto(`http://localhost:${PORT}/index.html?${query}`);
 await page.waitForFunction(() => window.__ready, null, { timeout: 400000, polling: 1000 });
 const H = {
   page, logs, T,

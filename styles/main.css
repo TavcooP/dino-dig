@@ -122,6 +122,7 @@ svg.visual { width: 100%; max-height: 190px; height: auto; font-family: var(--fo
 #card .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0; }
 #card .tile { aspect-ratio: 1; border-radius: 14px; border: 3px solid #8a6a45; background: radial-gradient(circle at 30% 30%, #9b7650, #6e4f31); color: #fff3dc; font-size: 30px; font-weight: 700; display: grid; place-items: center; box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.2); }
 #card .tile.done { background: #efe4cc; border-color: #d6c19b; color: var(--good); box-shadow: none; }
+@media (max-aspect-ratio: 4/5), (max-height: 600px) { #card .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 4px 0 8px; } #card .tile { aspect-ratio: auto; height: 44px; border-radius: 10px; font-size: 20px; } }
 #card .meter { height: 18px; border-radius: 9px; background: #eadfca; overflow: hidden; margin: 6px 0 2px; border: 2px solid #d6c19b; }
 #card .meter > div { height: 100%; background: linear-gradient(90deg, #f7c46b, var(--amber)); transition: width 0.6s; }
 
