@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Dino model check</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#222;overflow:hidden}canvas{display:block}#info{position:fixed;left:8px;top:8px;color:#fff;font:14px monospace;white-space:pre}</style>
+<script type="importmap">{"imports":{"three":"../../vendor/three/build/three.webgpu.js","three/webgpu":"../../vendor/three/build/three.webgpu.js","three/tsl":"../../vendor/three/build/three.tsl.js","three/addons/":"../../vendor/three/addons/"}}</script>
+</head><body><div id="info">loading</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search);
+const clip = q.get('clip') || 'Walk';
+const t0 = parseFloat(q.get('t') || '0.4');
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.has('webgl') });
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+await renderer.init();
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fb4d8);
+const cam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 500);
+cam.position.set(q.get('side') ? 70 : 20, 18, q.get('side') ? 0 : 70); cam.lookAt(0, 4, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445533, 1.5));
+const sun = new THREE.DirectionalLight(0xffffff, 2.5); sun.position.set(30, 50, 40); scene.add(sun);
+const grid = new THREE.GridHelper(200, 40, 0x335533, 0x335533); scene.add(grid);
+const names = (q.get('names') || 'Triceratops,Parasaurolophus,Apatosaurus,TRex,Velociraptor,Stegosaurus').split(',');
+const loader = new GLTFLoader();
+const mixers = []; let info = '';
+const dir = q.get('dir') || '../../assets/models/dinos/';
+let x = -names.length * 6;
+for (const n of names) {
+  const g = q.get('dir') ? await loader.loadAsync(dir + n + '.glb') : await (await import('../../src/engine/assets.js')).assets.gltf(dir + n.toLowerCase() + '.json');
+  const box = new THREE.Box3().setFromObject(g.scene);
+  g.scene.position.x = x; x += 14;
+  scene.add(g.scene);
+  const m = new THREE.AnimationMixer(g.scene);
+  const c = g.animations.find(a => a.name.endsWith('_' + clip));
+  if (c) { m.clipAction(c).play(); m.update(t0 * c.duration); }
+  mixers.push(m);
+  info += `${n}: size ${box.getSize(new THREE.Vector3()).toArray().map(v => v.toFixed(1)).join(' x ')} clips ${g.animations.map(a => a.name.split('_')[1] + ':' + a.duration.toFixed(2)).join(' ')}\n`;
+}
+document.getElementById('info').textContent = info + `backend: ${renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL'}`;
+renderer.setAnimationLoop(() => { renderer.render(scene, cam); });
+window.__ready = true;
+</script></body></html>

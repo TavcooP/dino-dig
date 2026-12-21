@@ -13,6 +13,7 @@ The goal is "AAA vibes": the feel of Jurassic Park / Jurassic World and ARK, wit
 - Claude does all the legwork: research, design, code, art, audio and testing. Subagents are fine.
 - Come to the owner only for yes/no approvals, or when something really needs his input. He is usually on his phone, so keep updates short and plain.
 - Show progress early (a playable link or screenshots), then iterate. The look can be tweaked as we go.
+- **Keep session usage low** (his request, Dec 21, 2026): same quality, less waste. Use at most one or two focused subagents, and only for big independent jobs. Keep tool output short (grep, tail), don't re-read big files, run browser tests in the background and print only summary lines. Before the context gets long, update the status below and suggest a fresh session.
 
 ## Decisions already approved (Dec 20, 2026)
 
@@ -33,15 +34,40 @@ The goal is "AAA vibes": the feel of Jurassic Park / Jurassic World and ARK, wit
 - `legacy/`: the two earlier versions, kept for reference (see `legacy/README.md`). Don't edit them.
 - `docs/DESIGN.md`: the build blueprint covering tech, assets, game design, the math engine and the phased plan.
 - `docs/CREDITS.md`: third-party assets and their licenses.
-- The new game goes in `index.html`, `src/` and `assets/` at the repo root. Create them in Phase 0.
+- The game: `index.html`, `styles/`, `src/`, `assets/` and `vendor/` (three.js r187 and fonts, made by `npm run vendor`). Test tools are in `tools/`. `README.md` explains running, controls and testing.
 
-## Status and next step
+## Status and next step (updated Dec 21, 2026)
 
-- Planning is done. There is no new game code yet.
-- **Next:** Phase 0 (foundation), then Phase 1 (vertical slice), both described in `docs/DESIGN.md`. Phase 1 should deliver the "first reveal": walking out of the jungle to see a herd at sunset, plus one math mechanic working from start to finish.
+All work through Dec 21 is merged into `main`; the old work branch, `claude/serene-cerf-py2086`, was merged by pull request. **Starting a new session:** check out `main`, make a new branch for the next step, and pick up at "Next, in order" below.
+
+- **Phase 0 is done:** vendored three.js r187 and fonts, a WebGPU renderer with WebGL 2 fallback and post effects, a quality governor, local saves with save codes, and an asset loader.
+- **The Phase 1 slice is playable:** title, then Dr. Pip's intro, the jungle trail, the sunset reveal over the Apatosaurus herd, Ranger Camp, Baby Pen feeding (division by dealing berries out), the Dig Site (six mixed problems uncover a fossil), then free play. The math engine has 30 grade-4 skills and hint tiers. There is read-aloud (on-device voices only), a Field Guide, and settings and save menus.
+- **Code review fixes are in (Dec 21):** crash-safe story beats (`Game.guard`), the ranger walks to activities, the menu pauses activities, the fossil glow no longer needs an extra light, the frill is fixed, bad values fall back safely, and input, audio and speech issues are fixed. The feeding smoke test passes. The dig flow and WebGL haven't been re-tested since.
+- **Docs:** `README.md` and `docs/CREDITS.md` (assets and licenses verified).
+- **Dec 21, later:** the dig flow and WebGL are re-tested at 390×844 (all pass). Fixed the dig card on phones: the six squares now sit in one short row, so the question shows.
+- **Playable artifact (private to the owner):** https://claude.ai/artifact/WVsARuDXuFPGEQKYYL4V5U (slug `eee0c2af-1d6f-4621-9080-686f93ece9bb`). To update it, run `publish_files` with that slug and the current version (`get_artifact`); patch mode keeps the other files, so list only the changed ones, using the same paths as in the repo. The host doesn't serve `.glb`, so the models ship as embedded glTF JSON (`assets/models/dinos/*.json`, from `tools/glb-json.mjs`), and `assets.gltf()` rebuilds the GLB in memory.
+
+- **Step 3 (performance) is done:** each dinosaur's parts merge into one skinned mesh at load (`mergeParts` in `src/creatures/dino.js`), and the Ranger and Pip merge into one mesh per moving joint (`src/engine/merge.js`). Free play went from 423 to 294 draw calls. Triangles are still about 1.0M; the biggest are grass (about 257k) and canopy trunks (about 109k), so cut those next if phones struggle.
+- **Noticed, not yet fixed:** the dug-up fossil looks like a flat white cut-out in the reveal shot. It could use real bone shading or depth.
+
+Next, in order (steps 1–3 are done):
+4. Ambient life (fireflies in the jungle, birds over the valley) and a QA pass on the math-card picture hints (`src/ui/visuals.js`; preview page `tools/scenes/cards.html`). Helpers started both but stopped early, and only the preview page landed.
+5. Then Phase 2 from `docs/DESIGN.md`.
 
 ## Testing and delivering builds
 
+- Quick test runs: `node tools/flow.mjs "<url query>" <tag> <width> <height> tools/flows/<flow>.mjs [webgl]`. Screenshots go to `$OUT` (default `/tmp/dino-dig-shots`). The flows are:
+  - `feed-start`: smoke test.
+  - `reveal`: joystick and the reveal.
+  - `probe`: draw calls by object.
+  - `dig`: all six dig squares (one wrong first, to see the hints), the fossil, and the return to free play.
+
+  Set `PORT=…` to run two at once. Set `CSP=1` to serve with a policy like the artifact host's.
+
+  `tools/harness.mjs` (`npm run test:game`) has more flows but has never been run to the end.
+- Headless WebGPU runs at about 0.3–1.5 fps, so use `?fresh&maxdt=1` and long timeouts.
+  - URL parameters: `fresh`, `obj=reveal|camp|feed|dig|free`, `at=x,z,yaw`, `q=<quality>`, `webgl`, `maxdt`.
+  - Page hooks: `window.__game`, `window.__stats` (fps, calls, tris, err), `window.__ready` and `window.__started`.
 - Test before showing anything. Run the game in headless Chrome (Playwright) at a phone size (for example 390×844) and a desktop size, capture screenshots, check the console for errors, and log fps.
 - Commit and push each working milestone with a clear message.
 - To give the owner something playable, publish the game as a claude.ai artifact if the session can. The limits are 64 MiB total, 32 MiB per file and 256 files, so keep assets well under that (about 15–30 MB). Hosting on GitHub Pages is an option to discuss later; on a free GitHub plan it needs a public repo.

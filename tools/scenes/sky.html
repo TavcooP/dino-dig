@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Sky calibration</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#222;overflow:hidden}canvas{display:block}#info{position:fixed;left:8px;top:8px;color:#fff;font:14px monospace;white-space:pre;text-shadow:0 1px 2px #000}</style>
+<script type="importmap">{"imports":{"three":"../../vendor/three/build/three.webgpu.js","three/webgpu":"../../vendor/three/build/three.webgpu.js","three/tsl":"../../vendor/three/build/three.tsl.js","three/addons/":"../../vendor/three/addons/"}}</script>
+</head><body><canvas id="c"></canvas><div id="info">loading</div>
+<script type="module">
+import * as THREE from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createRenderer, Post } from '../../src/engine/renderer.js';
+import { Sky } from '../../src/world/sky.js';
+const q = new URLSearchParams(location.search);
+const canvas = document.getElementById('c');
+const { renderer, backend } = await createRenderer(canvas, { forceWebGL: q.has('webgl') });
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.toneMappingExposure = parseFloat(q.get('exp') || '1');
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.5, 3000);
+cam.position.set(0, 6, 30); cam.lookAt(parseFloat(q.get('lx')||'-30'), 4, -40);
+const sky = new Sky(scene, renderer);
+sky.skyGain.value = parseFloat(q.get('gain') || '1');
+for (const k of Object.keys(sky.params)) if (q.has(k)) sky.params[k] = parseFloat(q.get(k));
+sky.applyParams();
+if (q.has('fog')) sky.fogDensity.value = parseFloat(q.get('fog'));
+if (q.has('sunboost')) sky.fogSunBoost.value = parseFloat(q.get('sunboost'));
+sky.setSun(parseFloat(q.get('el') || '4.5'), parseFloat(q.get('az') || '-58'));
+sky.sun.intensity *= parseFloat(q.get('sun') || '1');
+sky.setShadowQuality(2048, 120);
+scene.environmentIntensity = parseFloat(q.get('env') || '1');
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.MeshStandardNodeMaterial({ color: 0x5a6a2a, roughness: 0.95 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+for (let i = 0; i < 30; i++) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(3, 32, 16), new THREE.MeshStandardNodeMaterial({ color: [0xbbbbbb, 0x557733, 0x996644][i % 3], roughness: 0.6 }));
+  m.position.set((i % 6) * 25 - 70, 3, -Math.floor(i / 6) * 60 - 10); m.castShadow = m.receiveShadow = true; scene.add(m);
+}
+const g = await (await import('../../src/engine/assets.js')).assets.gltf('../../assets/models/dinos/triceratops.json');
+g.scene.scale.setScalar(0.45); g.scene.position.set(-6, 0, 10); g.scene.rotation.y = 0.8;
+g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+scene.add(g.scene);
+sky.update(new THREE.Vector3(0, 0, 0));
+const post = new Post(renderer, scene, cam);
+post.configure({ bloom: true, aa: 'fxaa' });
+document.getElementById('info').textContent = `${backend} exp ${renderer.toneMappingExposure} el ${sky.elevation}`;
+renderer.setAnimationLoop(() => post.render());
+setTimeout(() => window.__ready = true, 500);
+</script></body></html>

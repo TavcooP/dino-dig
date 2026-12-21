@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Math card check</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Test page for the math cards and hint pictures. No WebGL needed.
+
+  One card:   cards.html?skill=div_remainder&level=2&seed=3
+    hints=0..3        hint tiers to reveal by tapping 💡 (default 3)
+    answer=right|wrong|reveal|max   then answer: correct, one wrong try, wrong until the
+                      answer is shown, or 7 nines in every box (long-number check)
+    ctx=feeding       feeding wording (maxGroups 8), as the baby-feeding activity uses
+    extra=dig|feed    the dig-site tiles or friendship meter above the question, as in the game
+    info=0            hide the debug overlay (clean screenshots)
+  Sheet:      cards.html?mode=sheet[&levels=1,2,3][&seeds=1-4][&skill=a,b][&w=440]
+    every skill's question, hints, picture, answer and "oops" text on one scrolling page,
+    with layout warnings under any picture that has them.
+
+  When done, window.__ready is true and window.__report holds the checks. window.__unroll()
+  lets the card grow to its full height so one screenshot shows everything.
+-->
+<link rel="stylesheet" href="../../styles/main.css">
+<script type="importmap">{"imports":{"three":"../../vendor/three/build/three.webgpu.js","three/webgpu":"../../vendor/three/build/three.webgpu.js","three/tsl":"../../vendor/three/build/three.tsl.js","three/addons/":"../../vendor/three/addons/"}}</script>
+<style>
+body { background: radial-gradient(ellipse at 30% 25%, #3d5a36, #141a12 70%); }
+#info { position: fixed; left: 8px; top: 8px; right: 8px; color: #fff8ec; font: 12px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap; text-shadow: 0 1px 2px #000; pointer-events: none; }
+@media (min-aspect-ratio: 4/5) { #info { right: 470px; } }
+#info .bad { color: #ffb4a8; }
+#info .ok { color: #b6f0c2; }
+html.unroll, html.unroll body { position: static; height: auto; overflow: visible; }
+html.unroll #card { position: absolute; top: 8px; bottom: auto; max-height: none; height: auto; }
+html.unroll #card .scroll { flex: none; overflow: visible; }
+html.unroll #info { display: none; }
+html.sheet-mode, html.sheet-mode body { position: static; height: auto; overflow: auto; touch-action: auto; user-select: text; -webkit-user-select: text; }
+.sheet { display: grid; grid-template-columns: repeat(auto-fill, var(--cw, 374px)); gap: 14px; padding: 14px; align-items: start; }
+.mini { background: var(--paper); color: var(--ink); border-radius: 18px; padding: 10px 16px 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); font-size: 15px; line-height: 1.35; }
+.mini .id { display: flex; justify-content: space-between; gap: 8px; font: 600 12px ui-monospace, monospace; color: #6d6253; }
+.mini .q { font-size: 20px; font-weight: 600; margin: 4px 0 6px; }
+.mini .h { margin: 5px 0; }
+.mini .h b { color: #8a5a10; }
+.mini .ans { font-size: 13px; color: #5b4f3f; }
+.mini .visual-wrap { background: #fff; border: 2px dashed #e0c79c; border-radius: 14px; padding: 8px; margin: 6px 0; text-align: center; }
+.mini .visual-wrap .htext { font-size: 16px; margin-bottom: 6px; color: #3d3428; }
+.mini .warn { color: #a6442f; font: 12px/1.3 ui-monospace, monospace; white-space: pre-wrap; }
+.mini.flag { outline: 3px solid #c2413b; }
+</style>
+</head><body class="reduce-motion">
+<div id="card" class="hidden" role="dialog" aria-label="Math challenge"></div>
+<div id="info"></div>
+<script type="module">
+import { SKILLS, makeProblem } from '../../src/math/skills.js';
+import { renderVisual } from '../../src/ui/visuals.js';
+import { ProblemCard } from '../../src/ui/problem.js';
+import { speech } from '../../src/audio/speech.js';
+import { rng } from '../../src/engine/util.js';
+
+const q = new URLSearchParams(location.search);
+const info = document.getElementById('info');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const frames = (n = 2) => new Promise((res) => { const f = () => (--n <= 0 ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+/** "1,3" or "1-4" or "2" -> [numbers] */
+const list = (s) => String(s).split(',').flatMap((t) => { const [a, b] = t.split('-').map(Number); return b ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : [a]; });
+const CTX = q.get('ctx') === 'feeding' ? { theme: 'feeding', maxGroups: 8 } : undefined;
+const SMALL_PX = 11; // SVG text drawn smaller than this (CSS px) is hard for a 9-year-old to read
+
+speech.enabled = false;
+await Promise.all(['400 16px Lexend', '600 16px Lexend', '700 16px Lexend'].map((f) => document.fonts.load(f)));
+await document.fonts.ready;
+
+// ------------------------------------------------------------------ checks
+/** Checks one hint picture: content inside the viewBox, text size on screen, overlapping labels. */
+function checkSvg(svg) {
+  const res = { vb: null, px: null, outside: [], overlaps: [], small: [], minPx: null };
+  if (!svg) return res;
+  res.minPx = Infinity;
+  const vb = svg.viewBox.baseVal, sc = svg.getScreenCTM(), r = svg.getBoundingClientRect();
+  res.vb = [vb.width, vb.height];
+  res.px = [Math.round(r.width), Math.round(r.height)];
+  res.scale = +sc.a.toFixed(3);
+  const inv = sc.inverse(), tol = 0.75, texts = [];
+  for (const el of svg.querySelectorAll('rect,circle,ellipse,line,path,text,polygon,polyline')) {
+    if (el.closest('defs')) continue;
+    const bb = el.getBBox(), m = inv.multiply(el.getScreenCTM());
+    const pts = [[bb.x, bb.y], [bb.x + bb.width, bb.y], [bb.x, bb.y + bb.height], [bb.x + bb.width, bb.y + bb.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
+    const box = { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) };
+    const label = el.tagName === 'text' ? `text "${el.textContent}"` : el.tagName;
+    if (box.x0 < vb.x - tol || box.y0 < vb.y - tol || box.x1 > vb.x + vb.width + tol || box.y1 > vb.y + vb.height + tol) {
+      res.outside.push(`${label} [${box.x0.toFixed(0)},${box.y0.toFixed(0)} ${box.x1.toFixed(0)},${box.y1.toFixed(0)}] vb ${vb.width.toFixed(0)}x${vb.height.toFixed(0)}`);
+    }
+    if (el.tagName === 'text') {
+      const px = parseFloat(el.getAttribute('font-size') || 16) * sc.a;
+      res.minPx = Math.min(res.minPx, px);
+      if (px < SMALL_PX) res.small.push(`"${el.textContent}" ${px.toFixed(1)}px`);
+      texts.push({ s: el.textContent, box });
+    }
+  }
+  for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
+    const a = texts[i].box, b = texts[j].box, pad = 1;
+    if (a.x0 + pad < b.x1 && b.x0 + pad < a.x1 && a.y0 + pad < b.y1 && b.y0 + pad < a.y1) res.overlaps.push(`"${texts[i].s}" / "${texts[j].s}"`);
+  }
+  res.minPx = Number.isFinite(res.minPx) ? +res.minPx.toFixed(1) : null;
+  if (res.outside.length > 6) res.outside = [...res.outside.slice(0, 6), `…${res.outside.length - 6} more`];
+  return res;
+}
+
+const svgIssues = (c) => [
+  ...c.outside.map((s) => `cut off: ${s}`),
+  ...c.overlaps.map((s) => `labels overlap: ${s}`),
+  ...c.small.map((s) => `small text: ${s}`),
+];
+
+/** Card layout: anything wider than its box, the card inside the screen. */
+function checkDom(card) {
+  const out = [];
+  const vw = innerWidth, vh = innerHeight, cr = card.getBoundingClientRect();
+  if (cr.left < -1 || cr.top < -1 || cr.right > vw + 1 || cr.bottom > vh + 1) out.push(`card outside screen ${JSON.stringify([cr.left, cr.top, cr.right, cr.bottom].map(Math.round))}`);
+  const scroll = card.querySelector('.scroll');
+  if (scroll && scroll.scrollWidth > scroll.clientWidth + 1) out.push(`card scrolls sideways by ${scroll.scrollWidth - scroll.clientWidth}px`);
+  const sr = scroll?.getBoundingClientRect();
+  for (const el of card.querySelectorAll('.q, .slot, .choice, .pad button, .actions button, .feedback, .field, .box, .htext, .tag, .count, .visual-wrap')) {
+    const name = el.className.split(' ')[0] || el.tagName.toLowerCase();
+    const txt = (el.textContent || '').trim().slice(0, 24);
+    if (el.scrollWidth > el.clientWidth + 1) out.push(`${name} "${txt}" text wider than box (${el.scrollWidth} > ${el.clientWidth})`);
+    const r = el.getBoundingClientRect();
+    if (sr && scroll.contains(el) && (r.right > sr.right - 4 || r.left < sr.left)) out.push(`${name} "${txt}" past the card edge`);
+  }
+  return out;
+}
+
+/** Where the newest hint sits in the scroll area: 'full', 'partial' (top visible) or 'hidden'. */
+function newestHintState(card) {
+  const scroll = card.querySelector('.scroll'), last = card.querySelector('.hints')?.lastElementChild;
+  if (!scroll || !last) return 'none';
+  const s = scroll.getBoundingClientRect(), r = last.getBoundingClientRect();
+  if (r.top >= s.top - 1 && r.bottom <= s.bottom + 1) return 'full';
+  if (r.top >= s.top - 1 && r.top < s.bottom - 24) return 'partial';
+  if (r.top < s.top - 1 && r.bottom > s.top + 24) return 'top cut';
+  return 'hidden';
+}
+
+const wrongValue = (f) => (f.decimal ? (Math.round(f.value * 100) + 1) / 100 : f.value + 1);
+const valueText = (v) => (Number.isInteger(v) ? String(v) : String(+v.toFixed(6)));
+
+window.__unroll = async () => { document.documentElement.classList.add('unroll'); await frames(2); };
+
+// ------------------------------------------------------------------ one card
+async function runCard() {
+  const id = q.get('skill') || 'div_remainder', L = Number(q.get('level') || 1), seed = Number(q.get('seed') || 1);
+  const p = makeProblem(id, L, rng(seed), CTX);
+  const el = document.getElementById('card');
+  const card = new ProblemCard(el);
+  card.readAloud = false;
+  const tiles = (cur) => `<div class="tiles" aria-label="Dig squares">${Array.from({ length: 6 }, (_, i) => `<div class="tile ${i < cur ? 'done' : ''}">${i < cur ? '✓' : i === cur ? '⛏' : ''}</div>`).join('')}</div>`;
+  const extra = q.get('extra') === 'dig' ? tiles(2) : q.get('extra') === 'feed'
+    ? '<div style="font-size:14px;font-weight:600;color:#5b4f3f">Baby friendship ❤</div><div class="meter"><div style="width:40%"></div></div>' : '';
+  const opts = q.get('extra') === 'feed' ? { tag: 'Share fairly', count: 'Basket 2 of 3', extra } : { count: q.get('extra') === 'dig' ? 'Square 3 of 6' : `L${L} · seed ${seed}`, extra };
+  const done = card.ask(p, opts);
+  await frames(2);
+  const click = async (sel) => { const b = el.querySelector(sel); if (!b) throw new Error(`no button ${sel}`); b.click(); await frames(2); };
+
+  const report = { skill: id, level: L, seed, ctx: CTX ? 'feeding' : null, vp: [innerWidth, innerHeight], text: p.text, speak: p.speak || null,
+    hints: p.hints.map((h) => (typeof h === 'string' ? h : h.text)), visual: p.hints[1]?.visual || null, answerText: p.answerText,
+    fields: p.fields?.map((f) => ({ key: f.key, value: f.value, label: f.label, suffix: f.suffix, decimal: !!f.decimal })) || null,
+    choices: p.choices || null, correct: p.correct ?? null, hintStates: [], issues: [] };
+
+  // Reveal the hint tiers one tap at a time, noting whether each new hint is in view.
+  const nh = Number(q.get('hints') ?? 3);
+  for (let i = 0; i < nh; i++) { await click('[data-k=hint]'); report.hintStates.push(newestHintState(el)); }
+  report.hintStates.forEach((s, i) => { if (s !== 'full') report.issues.push(`hint ${i + 1} after tapping 💡: ${s} in the scroll area`); });
+
+  // Choice buttons: symbols need words.
+  if (p.choices) {
+    for (const b of el.querySelectorAll('.choice')) {
+      const t = b.textContent.trim();
+      if (/^[<=>]/.test(t) && !/less|equal|greater/.test(t)) report.issues.push(`choice "${t}" is a symbol with no words`);
+    }
+  }
+
+  // Answer flows.
+  const ans = q.get('answer');
+  const type = async (i, s) => {
+    await click(`[data-slot="${i}"]`);
+    for (const ch of s) await click(ch === '.' ? '[data-k=dot]' : `[data-n="${ch}"]`);
+  };
+  const tryFields = async (vals) => {
+    for (let i = 0; i < p.fields.length; i++) {
+      await click(`[data-slot="${i}"]`);
+      for (let k = el.querySelectorAll('.slot')[i].textContent.length; k > 0; k--) await click('[data-k=del]');
+      await type(i, vals[i]);
+    }
+    await click('[data-k=check]');
+  };
+  if (ans && p.fields) {
+    if (ans === 'right') await tryFields(p.fields.map((f) => valueText(f.value)));
+    if (ans === 'wrong') await tryFields(p.fields.map((f) => valueText(wrongValue(f))));
+    if (ans === 'reveal') { await tryFields(p.fields.map((f) => valueText(wrongValue(f)))); await tryFields(p.fields.map((f) => valueText(wrongValue(f)))); }
+    if (ans === 'max') for (let i = 0; i < p.fields.length; i++) await type(i, p.fields[i].decimal ? '0.999999' : '9999999');
+  } else if (ans && p.choices) {
+    const n = p.choices.length, w1 = (p.correct + 1) % n, w2 = (p.correct + 2) % n;
+    if (ans === 'right') await click(`[data-choice="${p.correct}"]`);
+    if (ans === 'wrong') await click(`[data-choice="${w1}"]`);
+    if (ans === 'reveal') { await click(`[data-choice="${w1}"]`); if (n > 2) await click(`[data-choice="${w2}"]`); }
+  }
+  if (ans && ans !== 'max') {
+    const fb = el.querySelector('.fb .feedback');
+    report.feedback = fb ? { kind: fb.className.replace('feedback ', ''), icon: fb.querySelector('.ic')?.textContent, text: fb.textContent.trim() } : null;
+    if (!fb) report.issues.push('no feedback shown');
+    else if (!/[✓✗★]/.test(fb.querySelector('.ic')?.textContent || '')) report.issues.push(`feedback icon missing: "${fb.querySelector('.ic')?.textContent}"`);
+    if (p.choices) report.choiceMarks = [...el.querySelectorAll('.choice')].map((b) => b.textContent.trim().slice(0, 3));
+    // Scroll to the feedback the way the card does, then wait.
+    await frames(3);
+    const s = el.querySelector('.scroll').getBoundingClientRect(), r = fb?.getBoundingClientRect();
+    if (r && (r.top < s.top - 1 || r.bottom > s.bottom + 1)) report.issues.push('feedback not fully in view');
+  }
+
+  // Layout of the picture and the card.
+  const svg = el.querySelector('svg.visual');
+  report.svg = checkSvg(svg);
+  report.issues.push(...svgIssues(report.svg));
+  if (nh >= 2 && !svg && p.hints[1]?.visual) report.issues.push(`no picture drawn for kind "${p.hints[1].visual.kind}"`);
+  report.dom = checkDom(el);
+  report.issues.push(...report.dom);
+  report.slots = [...el.querySelectorAll('.slot')].map((s) => ({ text: s.textContent, w: s.clientWidth, sw: s.scrollWidth }));
+
+  if (q.get('info') !== '0') {
+    const v = report.visual ? `${report.visual.kind} ${JSON.stringify(report.visual, (k, val) => (k === 'kind' ? undefined : val))}` : 'no picture';
+    info.innerHTML = `<b>${esc(id)}</b> L${L} seed ${seed}${CTX ? ' feeding' : ''} · ${innerWidth}×${innerHeight}\n`
+      + `answer: ${esc(p.answerText)}\npicture: ${esc(v.slice(0, 160))}\n`
+      + `svg ${report.svg.vb?.map(Math.round).join('×') ?? '-'} → ${report.svg.px?.join('×') ?? '-'}px, smallest text ${report.svg.minPx ?? '-'}px\n`
+      + (report.issues.length ? `<span class="bad">${report.issues.map(esc).join('\n')}</span>` : '<span class="ok">no layout issues found</span>');
+  }
+  window.__report = report;
+  window.__card = card;
+  void done;
+}
+
+// ------------------------------------------------------------------ sheet of every picture
+async function runSheet() {
+  document.documentElement.classList.add('sheet-mode');
+  info.remove();
+  const levels = list(q.get('levels') || q.get('level') || '1,2,3'), seeds = list(q.get('seeds') || q.get('seed') || '1');
+  const ids = q.get('skill') ? q.get('skill').split(',') : SKILLS.map((s) => s.id);
+  const wrap = document.createElement('div');
+  wrap.className = 'sheet';
+  if (q.get('w')) wrap.style.setProperty('--cw', `${Number(q.get('w'))}px`);
+  document.body.append(wrap);
+  const report = [];
+  for (const id of ids) for (const L of levels) for (const seed of seeds) {
+    const p = makeProblem(id, L, rng(seed), CTX);
+    const [h1, h2, h3] = p.hints;
+    const wrong = p.fields ? Object.fromEntries(p.fields.map((f) => [f.key, wrongValue(f)])) : { choice: (p.correct + 1) % p.choices.length };
+    let oops = '';
+    try { oops = p.explain ? p.explain(wrong) : ''; } catch (e) { oops = `explain() threw ${e.message}`; }
+    const cell = document.createElement('div');
+    cell.className = 'mini';
+    cell.innerHTML = `<div class="id"><span>${esc(id)} · L${L} · seed ${seed}</span><span>${esc(p.skillName)}</span></div>
+      <div class="q">${esc(p.text)}</div>
+      <div class="ans">${p.choices ? `choices: ${p.choices.map((c, i) => (i === p.correct ? `[${esc(c)}]` : esc(c))).join('  ')}` : `boxes: ${p.fields.map((f) => `${esc(f.label || f.key)} = ${f.value}${esc(f.suffix || '')}`).join(' · ')}`}</div>
+      <div class="h"><b>1</b> ${esc(h1)}</div>
+      <div class="visual-wrap"><div class="htext">💡 ${esc(h2.text)}</div>${renderVisual(h2.visual)}</div>
+      <div class="h"><b>3</b> ${esc(h3)}</div>
+      <div class="h"><b>Answer:</b> ${esc(p.answerText)}</div>
+      <div class="h"><b>Oops (${esc(JSON.stringify(wrong))}):</b> ${esc(oops)}</div>
+      <div class="warn"></div>`;
+    wrap.append(cell);
+    const c = checkSvg(cell.querySelector('svg.visual'));
+    const issues = svgIssues(c);
+    if (!cell.querySelector('svg.visual')) issues.push(`no picture for kind "${h2.visual?.kind}"`);
+    cell.querySelector('.warn').textContent = `${h2.visual?.kind} vb ${c.vb?.map(Math.round).join('×')} → ${c.px?.join('×')}px, min text ${c.minPx}px${issues.length ? '\n' + issues.join('\n') : ''}`;
+    if (issues.length) cell.classList.add('flag');
+    report.push({ id, L, seed, kind: h2.visual?.kind, vb: c.vb, px: c.px, minPx: c.minPx, issues });
+  }
+  window.__report = report;
+}
+
+try {
+  if (q.get('mode') === 'sheet') await runSheet(); else await runCard();
+} catch (e) {
+  info.innerHTML = `<span class="bad">${esc(e.stack || e)}</span>`;
+  window.__report = { error: String(e.stack || e) };
+}
+await frames(2);
+window.__ready = true;
+</script></body></html>
