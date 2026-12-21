@@ -37,7 +37,7 @@ const H = {
   },
 };
 await page.click('#playBtn', { timeout: 60000 });
-const steps = (await import(stepsFile + '?' + Date.now())).default;
+const steps = (await import(new URL(stepsFile, `file://${process.cwd()}/`).href + '?' + Date.now())).default;
 try { await steps(H); } catch (e) { logs.push('STEP ERROR ' + e.message); }
 const stats = await page.evaluate(() => JSON.stringify(window.__stats));
 console.log(logs.join('\n'));
