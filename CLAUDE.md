@@ -44,10 +44,10 @@ Everything is pushed on branch `claude/serene-cerf-py2086` (no PR yet).
 - **The Phase 1 slice is playable:** title, then Dr. Pip's intro, the jungle trail, the sunset reveal over the Apatosaurus herd, Ranger Camp, Baby Pen feeding (division by dealing berries out), the Dig Site (six mixed problems uncover a fossil), then free play. The math engine has 30 grade-4 skills and hint tiers. There is read-aloud (on-device voices only), a Field Guide, and settings and save menus.
 - **Code review fixes are in (Dec 21):** crash-safe story beats (`Game.guard`), the ranger walks to activities, the menu pauses activities, the fossil glow no longer needs an extra light, the frill is fixed, bad values fall back safely, and input, audio and speech issues are fixed. The feeding smoke test passes. The dig flow and WebGL haven't been re-tested since.
 - **Docs:** `README.md` and `docs/CREDITS.md` (assets and licenses verified).
+- **Dec 21, later:** the dig flow and WebGL are re-tested at 390×844 (all pass). Fixed the dig card on phones: the six squares now sit in one short row, so the question shows. Main is still only the setup commit; all work is on this branch.
+- **Playable artifact (private to the owner):** https://claude.ai/artifact/WVsARuDXuFPGEQKYYL4V5U (slug `eee0c2af-1d6f-4621-9080-686f93ece9bb`). To update it, run `publish_files` with that slug and the current version (`get_artifact`), and list every file again (paths as in the first publish). The host doesn't serve `.glb`, so the models ship as embedded glTF JSON (`assets/models/dinos/*.json`, from `tools/glb-json.mjs`), and `assets.gltf()` rebuilds the GLB in memory.
 
-Next, in order:
-1. Re-test the dig flow and the WebGL fallback at phone size, and look at the screenshots.
-2. Publish the playable build as a claude.ai artifact and send the owner the link. Use publish_files with `index.html`, `styles/`, `src/`, `assets/` and `vendor/`, the title "Dino Dig: Fossil Isle", and `vendor/three/LICENSE` published as `vendor/three/LICENSE.txt`.
+Next, in order (steps 1 and 2, re-test and publish, are done):
 3. Performance: about 400–450 draw calls and 0.9–1.1M triangles at the spawn view. The biggest wins:
    - Merge each dinosaur's 2–4 primitives into one mesh with a per-vertex base color (`loadSpecies` in `src/creatures/dino.js`).
    - Merge the Ranger's and Pip's ~50 small meshes into one mesh per moving part.
@@ -61,6 +61,9 @@ Next, in order:
   - `feed-start`: smoke test.
   - `reveal`: joystick and the reveal.
   - `probe`: draw calls by object.
+  - `dig`: all six dig squares (one wrong first, to see the hints), the fossil, and the return to free play.
+
+  Set `PORT=…` to run two at once. Set `CSP=1` to serve with a policy like the artifact host's.
 
   `tools/harness.mjs` (`npm run test:game`) has more flows but has never been run to the end.
 - Headless WebGPU runs at about 0.3–1.5 fps, so use `?fresh&maxdt=1` and long timeouts.
