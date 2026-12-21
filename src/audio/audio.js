@@ -16,6 +16,7 @@ class AudioEngine {
     this.sfxVol = 0.9;
     this.mode = 'title';
     this.region = { jungle: 1, water: 0 };
+    this.regionApplied = false;
     this.lastStep = 0;
   }
 
@@ -25,6 +26,9 @@ class AudioEngine {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ctx = (this.ctx = new AC({ latencyHint: 'interactive' }));
+    // The listener's up vector never changes: set it once here, not every frame.
+    const L = ctx.listener;
+    if (L.upX) { L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
     this.master = ctx.createGain();
     this.master.gain.value = 0.9;
     const comp = ctx.createDynamicsCompressor();
@@ -252,8 +256,12 @@ class AudioEngine {
   /** jungle and water are 0..1 mixes from where the ranger stands. */
   setRegion(jungle, water) {
     if (!this.ctx) return;
+    // Skip tiny changes: each call schedules automation events, and iOS handles many poorly.
+    const r = this.region;
+    if (this.regionApplied && Math.abs(jungle - r.jungle) < 0.02 && Math.abs(water - r.water) < 0.02) return;
+    r.jungle = jungle; r.water = water;
+    this.regionApplied = true;
     const t = this.ctx.currentTime;
-    this.region = { jungle, water };
     this.insectGain.gain.setTargetAtTime(0.05 + jungle * 0.12, t, 0.8);
     this.windGain.gain.setTargetAtTime(0.03 + (1 - jungle) * 0.09, t, 0.8);
     this.waterGain.gain.setTargetAtTime(water * 0.2, t, 0.8);
@@ -288,9 +296,9 @@ class AudioEngine {
     const m = cam.matrixWorld.elements;
     f.x = -m[8]; f.y = -m[9]; f.z = -m[10];
     if (L.positionX) {
-      L.positionX.setTargetAtTime(p.x, t, 0.05); L.positionY.setTargetAtTime(p.y, t, 0.05); L.positionZ.setTargetAtTime(p.z, t, 0.05);
-      L.forwardX.setTargetAtTime(f.x, t, 0.05); L.forwardY.setTargetAtTime(f.y, t, 0.05); L.forwardZ.setTargetAtTime(f.z, t, 0.05);
-      L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0;
+      // Smooth over 0.1 s, so updates a few times a second still sound continuous (up is set in unlock).
+      L.positionX.setTargetAtTime(p.x, t, 0.1); L.positionY.setTargetAtTime(p.y, t, 0.1); L.positionZ.setTargetAtTime(p.z, t, 0.1);
+      L.forwardX.setTargetAtTime(f.x, t, 0.1); L.forwardY.setTargetAtTime(f.y, t, 0.1); L.forwardZ.setTargetAtTime(f.z, t, 0.1);
     } else {
       L.setPosition(p.x, p.y, p.z);
       L.setOrientation(f.x, f.y, f.z, 0, 1, 0);

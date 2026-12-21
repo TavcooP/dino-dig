@@ -62,6 +62,7 @@ const FONTS = [
   ['opendyslexic', ['latin-400-normal', 'latin-700-normal']],
 ];
 for (const [name, variants] of FONTS) {
+  fs.copyFileSync(path.join(root, `node_modules/@fontsource/${name}/LICENSE`), path.join(fonts, `${name}-LICENSE.txt`));
   for (const v of variants) {
     fs.copyFileSync(path.join(root, `node_modules/@fontsource/${name}/files/${name}-${v}.woff2`), path.join(fonts, `${name}-${v}.woff2`));
   }

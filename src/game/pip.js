@@ -20,7 +20,8 @@ export class Pip {
     this.root = new THREE.Group();
     this.root.name = 'pip';
     this.build();
-    this.root.scale.setScalar(0.85);
+    this.scale = 0.85;
+    this.root.scale.setScalar(this.scale);
     scene.add(this.root);
     this.mode = 'perch'; // perch | shoulder | fly
     this.perch = new THREE.Vector3();
@@ -121,9 +122,10 @@ export class Pip {
     this.perch.copy(p);
     this.root.position.copy(p);
     this.heading = heading;
+    this.scale = 0.85; // placed, not flown: no easing
   }
 
-  rideShoulder(ranger) { this.mode = 'shoulder'; this.ranger = ranger; }
+  rideShoulder(ranger) { this.mode = 'shoulder'; this.ranger = ranger; this.scale = 0.55; }
 
   /** Flies to a point; resolves on landing. */
   flyTo(to, { heading, speed = 8, height } = {}) {
@@ -131,6 +133,7 @@ export class Pip {
     const d = from.distanceTo(to);
     const dur = clamp(d / speed, 1.2, 16);
     this.mode = 'fly';
+    this.flight?.resolve(); // a new flight replaces the old one: let anyone waiting on it go on
     return new Promise((resolve) => {
       this.flight = { from, to: to.clone(), t: 0, dur, arc: height ?? clamp(3 + d * 0.12, 3, 26), heading, resolve };
     });
@@ -147,10 +150,10 @@ export class Pip {
       const ox = Math.cos(h) * 0.2, oz = -Math.sin(h) * 0.2;
       R.position.set(r.position.x + ox - Math.sin(h) * 0.02, r.position.y + 1.37 + (r.body ? r.body.position.y - 0.74 : 0), r.position.z + oz - Math.cos(h) * 0.02);
       this.heading = h;
-      R.scale.setScalar(0.55);
-    } else {
-      R.scale.setScalar(0.85);
     }
+    // Smaller on the shoulder; ease the size so take-off and landing don't pop.
+    this.scale += ((this.mode === 'shoulder' && this.ranger ? 0.55 : 0.85) - this.scale) * damp(4, dt);
+    R.scale.setScalar(this.scale);
     if (this.mode === 'fly' && this.flight) {
       const f = this.flight;
       f.t += dt;

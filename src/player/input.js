@@ -49,7 +49,7 @@ export class Input {
     const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
     this.lastDevice = touch ? 'touch' : 'mouse';
     if (touch) this.usedTouch = true;
-    this.surface.setPointerCapture?.(e.pointerId);
+    try { this.surface.setPointerCapture?.(e.pointerId); } catch { /* the pointer may already be gone */ }
     const leftHalf = e.clientX < window.innerWidth * 0.45;
     if (touch && leftHalf && this.stickId === null) {
       this.stickId = e.pointerId;

@@ -122,7 +122,7 @@ async function boot() {
     const ms = Math.min(1000, now - last);
     last = now;
     quality.sample(ms, now);
-    game.update(Math.min(ms / 1000, maxDt));
+    try { game.update(Math.min(ms / 1000, maxDt)); } catch (e) { if (!stats.err) console.error(e); stats.err = String(e); }
     post.render();
     stats.frames++;
     winFrames++;

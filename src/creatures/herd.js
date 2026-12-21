@@ -60,7 +60,7 @@ export class Herd {
       if (m.hold) {
         const dx = m.hold.x - m.x, dz = m.hold.z - m.z;
         const d = Math.hypot(dx, dz);
-        if (d > 0.25) { m.goal = { x: m.hold.x, z: m.hold.z }; m.state = 'walk'; m.target = Math.min(dino.def.walk * 0.9 * Math.sqrt(dino.size) * (this.opts.baby ? 1.8 : 1), d * 1.2); }
+        if (d > (m.state === 'hold' ? 0.6 : 0.25)) { m.goal = { x: m.hold.x, z: m.hold.z }; m.state = 'walk'; m.target = Math.min(dino.def.walk * 0.9 * Math.sqrt(dino.size) * (this.opts.baby ? 1.8 : 1), d * 1.2); }
         else { m.goal = null; m.state = 'hold'; m.target = 0; if (m.hold.face) m.heading += wrapAngle(Math.atan2(m.hold.face.x - m.x, m.hold.face.z - m.z) - m.heading) * damp(4, dt); }
       } else if (m.timer <= 0) {
         if (m.state === 'walk' || r() < 0.4) {

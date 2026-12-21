@@ -24,10 +24,13 @@ const LADDER = [
   { ...PRESETS.low, scale: 0.6, foliage: 0.28, draw: 240, shadow: 1024, shadowRange: 60 },
 ];
 
+/** An unknown mode (a typo in ?q=, an old save) falls back to Auto instead of a broken config. */
+const validMode = (m) => (m === 'auto' || (typeof m === 'string' && Object.hasOwn(PRESETS, m)) ? m : 'auto');
+
 export class Quality {
   constructor({ mode = 'auto', isMobile = false, webgpu = true } = {}) {
     this.listeners = new Set();
-    this.mode = mode;
+    this.mode = validMode(mode);
     // First guess for Auto: phones start in the middle of the ladder.
     this.rung = isMobile ? (webgpu ? 4 : 5) : (webgpu ? 2 : 4);
     this.window = []; // frame times (ms) in the current window
@@ -48,7 +51,7 @@ export class Quality {
   }
 
   setMode(mode) {
-    this.mode = mode;
+    this.mode = validMode(mode);
     this.history.length = 0;
     this.grace = 3000;
     this.apply();

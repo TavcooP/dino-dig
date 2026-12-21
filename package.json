@@ -8,7 +8,8 @@
     "vendor": "node tools/vendor.mjs",
     "serve": "node tools/serve.mjs",
     "test:shots": "node tools/harness.mjs",
-    "test:math": "node tools/test-math.mjs"
+    "test:math": "node tools/test-math.mjs",
+    "test:game": "node tools/harness.mjs"
   },
   "devDependencies": {
     "@fontsource/atkinson-hyperlegible": "5.3.1",

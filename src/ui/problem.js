@@ -229,7 +229,11 @@ export class ProblemCard {
 
       this._key = (e) => {
         if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
+        const menu = document.getElementById('menu');
+        if (menu && !menu.classList.contains('hidden')) return; // the menu covers the card
         const k = e.key;
+        // A held key may repeat digits and Backspace while typing, but must not re-submit or re-choose.
+        if (e.repeat && (isChoice || !(/^[0-9]$/.test(k) || k === 'Backspace'))) return;
         if (resolveNext && (k === 'Enter' || k === ' ')) { e.preventDefault(); const r = resolveNext; resolveNext = null; r(); return; }
         if (/^[0-9]$/.test(k)) { if (isChoice) { const i = Number(k) - 1; if (i >= 0 && i < p.choices.length) choose(i); } else type(k); e.preventDefault(); return; }
         if (k === 'Backspace') { type('del'); e.preventDefault(); return; }

@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu';
 import { Herd } from '../creatures/herd.js';
 import { SPECIES } from '../creatures/dino.js';
 import { SPOTS } from '../world/layout.js';
-import { sleep, clamp, lerp, smooth } from '../engine/util.js';
+import { clamp, lerp, smooth } from '../engine/util.js';
 import { audio } from '../audio/audio.js';
 import { saves } from '../engine/save.js';
 
@@ -68,7 +68,7 @@ export class Feeding {
   slot(k, d) {
     const spread = Math.min(1.2, 0.2 + (d - 1) * 0.15); // half-angle in radians
     const a = d === 1 ? 0 : -spread + (2 * spread * k) / (d - 1);
-    const rho = 3.25;
+    const rho = 3.25 + Math.max(0, Math.abs(a) - 0.9); // outer babies stand clear of the trough ends
     const pos = this.T.clone().addScaledVector(this.N, Math.cos(a) * rho).addScaledVector(this.along, Math.sin(a) * rho);
     const s = clamp(Math.sin(a) * rho, -2.35, 2.35);
     const eat = this.T.clone().addScaledVector(this.along, s).addScaledVector(this.N, 0.12);
@@ -166,7 +166,7 @@ export class Feeding {
       await g.say(['Here they are! Nine hungry babies.', 'Fair sharing means every baby gets the same amount. Any extras go to little Pebble.']);
     }
     for (let round = 0; round < ROUNDS; round++) {
-      const p = g.engine.next({ ids: ['div_facts', 'div_remainder'] }, { theme: 'feeding', maxGroups: 8 });
+      const p = g.engine.next({ ids: ['div_facts', 'div_remainder'] }, { theme: 'feeding', maxGroups: BABIES.length - 1 });
       const d = p.groups, n = p.total, q = Math.floor(n / d), rem = n - q * d;
       const kids = this.pickBabies(d);
       const slots = kids.map((m, k) => this.slot(k, d));
@@ -186,26 +186,26 @@ export class Feeding {
         for (let k = 0; k < d && idx < this.items.length; k++) {
           this.toss(this.items[idx++], this.pileSpot(slots[k].eat, r));
           if (k % 2 === 0) audio.pop();
-          await sleep(55);
+          await g.wait(55);
         }
         ui.tip(`Each baby has ${r + 1}`, 1500);
-        await sleep(r < 3 ? 380 : 220);
+        await g.wait(r < 3 ? 380 : 220);
       }
       if (rem > 0) {
-        await sleep(250);
+        await g.wait(250);
         for (let j = 0; j < rem && idx < this.items.length; j++) {
           this.toss(this.items[idx++], this.pileSpot(peb.eat, j), 0.55);
           audio.pop();
-          await sleep(160);
+          await g.wait(160);
         }
         ui.tip(`${rem} left over for Pebble`, 2200);
       } else ui.tip('No leftovers this time!', 2000);
-      await sleep(700);
+      await g.wait(700);
       // Munch time.
       for (const m of [...kids, this.pebble]) if (m.hold) m.hold.eat = true;
       for (const it of this.items) it.shrink = 2.2 + Math.random() * 0.8;
       audio.call('baby', this.T, 0.3);
-      await sleep(2600);
+      await g.wait(2600);
       for (const m of kids) {
         const f = this.friend(m.name);
         f.fed++;
@@ -223,9 +223,9 @@ export class Feeding {
         : `See? ${n} ÷ ${d} = ${q}${rem ? ` with ${rem} left for Pebble` : ''}. Everyone got the same!`;
       ui.toast(line, 3200);
       saves.save();
-      await sleep(1300);
+      await g.wait(1300);
       for (const m of [...kids, this.pebble]) this.herd.hold(m, null);
-      if (round < ROUNDS - 1) await sleep(600);
+      if (round < ROUNDS - 1) await g.wait(600);
     }
     st.progress.feedSessions++;
     const amber = first ? 3 : 1;
@@ -234,6 +234,14 @@ export class Feeding {
     await g.endActivity();
     this.busy = false;
     return { first, amber };
+  }
+
+  /** Puts everything back if the activity was cut short by an error. */
+  abort() {
+    for (const m of this.herd.members) if (m.hold) this.herd.hold(m, null);
+    this.items.length = 0;
+    this.berries.count = 0;
+    this.busy = false;
   }
 
   meterHTML() {

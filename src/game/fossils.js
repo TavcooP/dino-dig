@@ -1,16 +1,19 @@
 // Fossils to dig up: each one is built from simple shapes in bone-colored stone (no downloads),
 // with a Field Guide picture and a true, kid-sized fact.
 import * as THREE from 'three/webgpu';
-import { positionWorld, mx_noise_float, vec3, mix, float, smoothstep } from 'three/tsl';
+import { positionWorld, mx_noise_float, vec3, mix, float, smoothstep, uniform } from 'three/tsl';
 import { TAU } from '../engine/util.js';
 
 let boneMat = null, darkMat = null, slabMat = null;
+/** 0..1 warm glow on the bones while a fossil comes out of the ground (no extra light needed). */
+export const fossilGlow = uniform(0);
 function materials() {
   if (boneMat) return;
   const n = mx_noise_float(positionWorld.mul(3.2)).mul(0.5).add(0.5);
   const fine = mx_noise_float(positionWorld.mul(17)).mul(0.5).add(0.5);
   boneMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.82, metalness: 0 });
   boneMat.colorNode = mix(vec3(0.5, 0.4, 0.27), vec3(0.78, 0.68, 0.5), n).mul(fine.mul(0.25).add(0.82));
+  boneMat.emissiveNode = vec3(1, 0.77, 0.42).mul(fossilGlow);
   darkMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 });
   darkMat.colorNode = vec3(0.12, 0.085, 0.06).mul(n.mul(0.4).add(0.8));
   slabMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0 });
@@ -34,7 +37,7 @@ function triSkull() {
   const g = new THREE.Group();
   // Frill: a wide fan of bone with a scalloped edge.
   const frill = new THREE.CylinderGeometry(1.15, 1.15, 0.16, 28, 1, false, 0, Math.PI);
-  add(g, frill, boneMat, -0.55, 0.12, 0, 0, Math.PI / 2, 0, 1, 1, 1.05);
+  add(g, frill, boneMat, -0.55, 0.12, 0, 0, Math.PI, 0, 1, 1, 1.05); // half-disc behind the skull
   for (let i = 0; i <= 12; i++) {
     const a = Math.PI / 2 + (i / 12) * Math.PI;
     add(g, new THREE.SphereGeometry(0.1, 8, 6), boneMat, -0.55 + Math.cos(a) * 1.17, 0.12, Math.sin(a) * 1.2, 0, 0, 0, 1, 0.7, 1);

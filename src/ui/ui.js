@@ -187,7 +187,11 @@ export class UI {
         audio.click();
         resolve();
       };
-      const key = (e) => { if (['Enter', 'Space', 'KeyE', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); done(e); } };
+      const key = (e) => {
+        // Not while the menu covers the dialog, not from a held key, and never steal typing.
+        if (e.repeat || this.menuOpen || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
+        if (['Enter', 'Space', 'KeyE', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); done(e); }
+      };
       b.addEventListener('click', done);
       this.el.dialog.addEventListener('click', done);
       window.addEventListener('keydown', key);
@@ -214,6 +218,9 @@ export class UI {
   renderMenu(tab) {
     const m = this.el.menu;
     const s = saves.state.settings;
+    // A settings tap re-renders the same tab: keep the scroll so phones don't jump to the top.
+    const keep = tab === this.menuTab ? m.querySelector('.sheet')?.scrollTop || 0 : 0;
+    this.menuTab = tab;
     const tabs = [['guide', 'Field Guide'], ['settings', 'Settings'], ['save', 'Save']];
     let body = '';
     if (tab === 'guide') body = this.guideHTML();
@@ -225,6 +232,7 @@ export class UI {
       ${body}
       <button class="big primary" data-act="resume">Back to the island</button>
     </div>`;
+    if (keep) m.querySelector('.sheet').scrollTop = keep;
     m.onclick = (e) => {
       const b = e.target.closest('button');
       if (e.target === m) { this.closeMenu(); return; }

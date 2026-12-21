@@ -17,7 +17,7 @@ import { FOSSILS } from './fossils.js';
 import { saves } from '../engine/save.js';
 import { audio } from '../audio/audio.js';
 import { speech } from '../audio/speech.js';
-import { clamp, damp, lerp, smooth, smoothstep, sleep, dayNumber } from '../engine/util.js';
+import { clamp, damp, lerp, smooth, smoothstep, sleep, dayNumber, wrapAngle } from '../engine/util.js';
 
 const OBJECTIVES = {
   reveal: { text: 'Follow the trail to the lookout', label: 'Lookout' },
@@ -34,6 +34,8 @@ export const SPECIES_INFO = {
 };
 
 const NO_LOOK = { dx: 0, dy: 0, zoom: 0 };
+const WALK_IN = { move: { x: 0, y: 0.5 }, jump: false };
+const STAND = { move: { x: 0, y: 0 }, jump: false };
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion();
 
 export class Game {
@@ -42,6 +44,8 @@ export class Game {
     this.ui = ui;
     this.state = saves.state;
     this.state.progress.seen ??= [];
+    // A save from another build might hold an objective this one doesn't know.
+    if (!OBJECTIVES[this.state.progress.objective]) this.state.progress.objective = this.state.progress.revealSeen ? 'free' : 'reveal';
     this.engine = new MathEngine(this.state.math);
     this.card = new ProblemCard(document.getElementById('card'));
     this.ranger = new Ranger(scene, world);
@@ -65,6 +69,8 @@ export class Game {
     this.baseFov = innerHeight > innerWidth ? 66 : 55;
     this.zoom = 1;
     this.zoomTo = 1;
+    this.walkIn = null; // { x, z, heading, t } while walking to an activity spot
+    this.audioT = 0;
 
     const A = world.props.anchors;
     const pen = SPOTS.pen, gateA = Math.atan2(SPOTS.camp.z - pen.z, SPOTS.camp.x - pen.x);
@@ -153,19 +159,56 @@ export class Game {
     this.ui.setObjective(OBJECTIVES[st.objective].text);
     if (!st.pipIntro) {
       this.busy = true;
-      await sleep(900);
-      await this.say(['Hi, Ranger! I’m Dr. Pip. I study fossils, and I help look after the dinosaurs.', 'Welcome to Ember Isle! Follow the trail north. I want to show you something amazing.']);
-      st.pipIntro = true;
-      saves.save();
-      const touch = this.input.lastDevice === 'touch' && matchMedia('(pointer: coarse)').matches;
-      this.ui.tip(touch ? 'Drag on the left side to walk. Drag on the right side to look around.' : 'Walk with WASD or the arrow keys. Drag to look around. Space jumps.', 8000);
-      this.busy = false;
+      await this.guard(async () => {
+        await this.wait(900);
+        await this.say(['Hi, Ranger! I’m Dr. Pip. I study fossils, and I help look after the dinosaurs.', 'Welcome to Ember Isle! Follow the trail north. I want to show you something amazing.']);
+        st.pipIntro = true;
+        saves.save();
+        const touch = this.input.lastDevice === 'touch' && matchMedia('(pointer: coarse)').matches;
+        this.ui.tip(touch ? 'Drag on the left side to walk. Drag on the right side to look around.' : 'Walk with WASD or the arrow keys. Drag to look around. Space jumps.', 8000);
+      });
     } else {
       this.ui.toast('Welcome back, Ranger!');
     }
   }
 
   // ---------------------------------------------------------------- helpers used by activities
+  /** Sleeps, but holds while the menu is open or the page is hidden, so nothing in an activity
+   *  happens behind the menu. */
+  async wait(ms) {
+    await sleep(ms);
+    while (this.paused || document.hidden) await sleep(120);
+  }
+
+  /** Runs a story beat or activity. If anything inside it fails, the game goes back to free play
+   *  instead of staying stuck with the camera held and the card open. */
+  async guard(fn) {
+    try {
+      return await fn();
+    } catch (e) {
+      console.error(e);
+      this.recover();
+      return null;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  recover() {
+    this.feeding.abort();
+    this.dig.busy = false;
+    this.pip.talking = false;
+    this.walkIn = null;
+    if (this.card.isOpen) this.card.hide();
+    if (this.ui.dialogOpen) { this.ui.el.dialog.classList.add('hidden'); this.ui.dialogOpen = false; }
+    if (this.mode === 'activity' || this.mode === 'cinematic') {
+      this.cam.shot = null;
+      this.releaseCam(1);
+      audio.setMode('explore');
+      this.mode = 'play';
+    }
+  }
+
   async say(lines) {
     this.pip.talking = true;
     this.input.releaseStick();
@@ -227,10 +270,30 @@ export class Game {
     this.ui.setAction(null);
     this.input.releaseStick();
     audio.setMode('activity');
-    this.ranger.place(spot.x, spot.z, heading);
-    this.ranger.speed = 0;
+    // Walk to the spot (no teleport) while the camera moves to its activity view.
+    this.walkIn = { x: spot.x, z: spot.z, heading, t: 0 };
     this.camHoldAt(cam.pos, cam.look, 1.2);
-    await sleep(1000);
+    await this.wait(1000);
+    while (this.walkIn) await this.wait(100);
+  }
+
+  /** One frame of walking to an activity spot; turns to face the activity on arrival. */
+  updateWalkIn(dt) {
+    const w = this.walkIn, R = this.ranger, p = R.position;
+    w.t += dt;
+    const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz);
+    if (d > 0.15 && w.t < 2.5) {
+      R.frozen = false;
+      WALK_IN.move.y = Math.min(0.55, 0.12 + d * 0.35);
+      R.update(dt, WALK_IN, Math.atan2(dx, dz));
+      return;
+    }
+    if (d > 0.15) R.place(w.x, w.z, R.heading); // something was in the way: finish the last bit
+    R.frozen = true;
+    R.update(dt, STAND, 0);
+    const turn = wrapAngle(w.heading - R.heading);
+    R.heading += turn * damp(9, dt);
+    if (Math.abs(turn) < 0.02 || w.t > 4) { R.heading = w.heading; R.speed = 0; this.walkIn = null; }
   }
 
   async endActivity() {
@@ -239,7 +302,7 @@ export class Game {
     this.mode = 'play';
     this.savePosition();
     saves.save();
-    await sleep(50);
+    await this.wait(50);
   }
 
   savePosition() {
@@ -287,7 +350,7 @@ export class Game {
     });
     this.camHoldAt(this.camera.position, l2);
     this.zoomTo = this.zoom;
-    await sleep(400);
+    await this.wait(400);
     await this.say([
       'Wow… look down there, Ranger! A whole herd of Apatosaurus!',
       'This is Fossil Valley. Dinosaurs live here again, and rangers like you help take care of them.',
@@ -319,28 +382,26 @@ export class Game {
 
   async runFeeding() {
     this.busy = true;
-    await this.feeding.run();
-    this.busy = true;
+    const res = await this.feeding.run();
+    if (!res) return;
     if (this.state.progress.objective === 'feed') {
       await this.say(['Wonderful! Fair shares make happy babies.', 'Now let’s dig for fossils! The Dig Site is west of camp. Follow the path, and I’ll meet you there.']);
       this.setObjective('dig');
       this.pip.flyTo(this.perches.dig, { speed: 9 });
     }
     saves.save();
-    this.busy = false;
   }
 
   async runDig() {
     this.busy = true;
-    await this.dig.run();
-    this.busy = true;
+    const res = await this.dig.run();
+    if (!res) return;
     if (this.state.progress.objective === 'dig') {
       await this.say(['You’re a real fossil hunter now!', 'You can feed the babies or dig for more fossils any time. Go explore the valley and say hi to the herds!']);
       this.setObjective('free');
       this.pip.flyTo(this.perches.camp, { speed: 9 });
     }
     saves.save();
-    this.busy = false;
   }
 
   async observe(c) {
@@ -356,9 +417,8 @@ export class Game {
       saves.save();
     } else {
       this.ui.tip(`${name}: ${info.fact}`, 6500);
-      await sleep(400);
+      await this.wait(400);
     }
-    this.busy = false;
   }
 
   /** What the action button would do right now. */
@@ -379,17 +439,17 @@ export class Game {
   action() {
     const c = this.ctx;
     if (!c || this.busy || this.mode !== 'play') return;
-    if (c.id === 'talk') this.campTalk();
-    else if (c.id === 'feed') this.runFeeding();
-    else if (c.id === 'dig') this.runDig();
-    else if (c.id === 'look') this.observe(c);
+    if (c.id === 'talk') this.guard(() => this.campTalk());
+    else if (c.id === 'feed') this.guard(() => this.runFeeding());
+    else if (c.id === 'dig') this.guard(() => this.runDig());
+    else if (c.id === 'look') this.guard(() => this.observe(c));
   }
 
   storyTriggers() {
     if (this.busy) return;
     const st = this.state.progress, r = this.ranger.position;
-    if (st.objective === 'reveal' && r.z < SPOTS.revealLine) { this.reveal(); return; }
-    if (st.objective === 'camp' && this.pip.mode === 'perch' && Math.hypot(this.pip.root.position.x - r.x, this.pip.root.position.z - r.z) < 3.6) { this.campTalk(); return; }
+    if (st.objective === 'reveal' && r.z < SPOTS.revealLine) { this.guard(() => this.reveal()); return; }
+    if (st.objective === 'camp' && this.pip.mode === 'perch' && Math.hypot(this.pip.root.position.x - r.x, this.pip.root.position.z - r.z) < 3.6) { this.guard(() => this.campTalk()); return; }
     if (this.ctx?.id === 'early' && this._early !== this.ctx.hint) {
       this._early = this.ctx.hint;
       this.ui.tip(this.ctx.hint === 'pen' ? 'The babies are waiting! Talk to Dr. Pip at camp first.' : 'Dr. Pip will show you the Dig Site soon.', 3500);
@@ -414,16 +474,25 @@ export class Game {
     const canMove = this.mode === 'play' && !ui.dialogOpen && !this.paused;
     input.enabled = canMove;
     if (this.mode === 'title') this.titleCam(dt);
-    else {
+    else if (!this.paused) {
+      // The menu pauses the ranger, camera moves, Pip and activity animations.
       this.time += dt;
       if (canMove && input.jump && this.ranger.onGround) audio.jump();
-      this.ranger.frozen = !canMove;
-      if (!this.paused) this.ranger.update(dt, input, this.cam.heading);
+      if (this.walkIn) this.updateWalkIn(dt);
+      else {
+        this.ranger.frozen = !canMove;
+        this.ranger.update(dt, input, this.cam.heading);
+      }
       this.updateCamera(dt, canMove);
     }
-    this.pip.update(dt, this.camera);
-    this.feeding.update(dt);
-    this.dig.update(dt, this.ranger.position);
+    if (!this.paused) {
+      this.pip.update(dt, this.camera);
+      this.feeding.update(dt);
+      this.dig.update(dt, this.ranger.position);
+    }
+    this.updateFov(dt);
+    this.updateShift(dt);
+    this.camera.updateMatrixWorld(); // the marker, hearts and sound read this frame's camera
     this.world.update(dt, this.camera, this.mode === 'title' ? null : this.ranger);
     this.ctx = this.context();
     if (canMove && input.action) this.action();
@@ -432,12 +501,15 @@ export class Game {
     if (this.mode === 'play' && !this.paused) this.storyTriggers();
     this.updateMarker();
     this.updateExposure(dt);
-    this.updateFov(dt);
-    this.updateShift(dt);
     this.updateFloaters(dt);
-    audio.setListener(this.camera);
-    const r = this.ranger.position;
-    audio.setRegion(this.world.jungle(this.camera.position.x, this.camera.position.z), clamp(1 - this.world.heightAt(r.x, r.z) / 6));
+    // Sound placement 10 times a second is plenty, and kinder to iPhone audio than every frame.
+    this.audioT += dt;
+    if (this.audioT > 0.1) {
+      this.audioT = 0;
+      audio.setListener(this.camera);
+      const r = this.ranger.position;
+      audio.setRegion(this.world.jungle(this.camera.position.x, this.camera.position.z), clamp(1 - this.world.heightAt(r.x, r.z) / 6));
+    }
     // Autosave the ranger's spot and play time every few seconds.
     this.saveT += dt;
     if (this.saveT > 5 && this.mode === 'play') {

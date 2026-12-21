@@ -3,10 +3,10 @@
 // into the Field Guide.
 import * as THREE from 'three/webgpu';
 import { positionWorld, mx_noise_float, vec3, mix } from 'three/tsl';
-import { FOSSILS, buildFossil } from './fossils.js';
+import { FOSSILS, buildFossil, fossilGlow } from './fossils.js';
 import { saves } from '../engine/save.js';
 import { audio } from '../audio/audio.js';
-import { sleep, clamp, smooth, TAU } from '../engine/util.js';
+import { clamp, smooth, TAU } from '../engine/util.js';
 
 const FIRST_DIG = ['mult_facts', 'place_value', 'compare_big', 'rounding', 'add_big', 'mult_10s', 'equiv_frac', 'area_perimeter', 'patterns'];
 
@@ -24,8 +24,6 @@ export class Dig {
     this.dirt.colorNode = mix(vec3(0.13, 0.085, 0.05), vec3(0.27, 0.18, 0.1), n).mul(fine.mul(0.3).add(0.8));
     this.tileGeo = this.makeTileGeo();
     this.clodGeo = new THREE.SphereGeometry(0.07, 6, 5);
-    this.glow = new THREE.PointLight(0xffc56b, 0, 9, 1.5);
-    this.group.add(this.glow);
     this.tiles = [];
     this.anims = [];
     this.fossil = null;
@@ -54,15 +52,20 @@ export class Dig {
     return (left[0] || FOSSILS[saves.state.progress.digs % FOSSILS.length]).id;
   }
 
-  /** Fresh dirt over the next fossil. */
-  prepare() {
+  /** Fresh dirt over the next fossil. With animate (the player is watching), the old fossil sinks
+   *  and the dirt rises back instead of popping in. */
+  prepare(animate = false) {
     for (const t of this.tiles) this.group.remove(t);
-    if (this.fossil) this.group.remove(this.fossil);
     this.tiles = [];
+    if (this.fossil) {
+      if (animate) this.anims.push({ kind: 'sink', m: this.fossil, t: 0, y0: this.fossil.position.y, dispose: true });
+      else this.dispose(this.fossil);
+    }
     const c = this.A.dig;
     this.fossilId = this.nextFossilId();
     this.fossil = buildFossil(this.fossilId);
     this.fossil.position.add(new THREE.Vector3(c.x, c.y, c.z));
+    this.fossil.visible = !animate;
     this.group.add(this.fossil);
     this.A.digTiles.forEach((p, i) => {
       const m = new THREE.Mesh(this.tileGeo, this.dirt);
@@ -72,10 +75,18 @@ export class Dig {
       m.receiveShadow = true;
       this.group.add(m);
       this.tiles.push(m);
+      if (animate) {
+        this.anims.push({ kind: 'raise', m, t: 0, y0: m.position.y, show: i === 0 ? this.fossil : null });
+        m.position.y -= 0.72;
+      }
     });
-    this.glow.position.set(c.x, c.y + 1.6, c.z);
-    this.glow.intensity = 0;
+    fossilGlow.value = 0;
     this.spent = false;
+  }
+
+  dispose(o) {
+    this.group.remove(o);
+    o.traverse((x) => x.geometry?.dispose()); // materials are shared
   }
 
   clearTile(i) {
@@ -101,7 +112,11 @@ export class Dig {
         const k = smooth(clamp(a.t / 0.9));
         a.m.position.y = a.y0 - k * 0.72;
         a.m.scale.set(1 - k * 0.15, 1, 1 - k * 0.15);
-        if (k >= 1) { a.m.visible = false; this.anims.splice(i, 1); }
+        if (k >= 1) { a.m.visible = false; if (a.dispose) this.dispose(a.m); this.anims.splice(i, 1); }
+      } else if (a.kind === 'raise') {
+        const k = smooth(clamp(a.t / 0.9));
+        a.m.position.y = a.y0 - (1 - k) * 0.72;
+        if (k >= 1) { if (a.show) a.show.visible = true; this.anims.splice(i, 1); }
       } else if (a.kind === 'clod') {
         a.v.y -= 9.8 * dt;
         a.m.position.addScaledVector(a.v, dt);
@@ -110,7 +125,7 @@ export class Dig {
       } else if (a.kind === 'rise') {
         const k = smooth(clamp(a.t / 2));
         a.m.position.y = a.y0 + k * 0.16;
-        this.glow.intensity = Math.sin(clamp(a.t / 4) * Math.PI) * 9 + k * 1.5;
+        fossilGlow.value = Math.sin(clamp(a.t / 4) * Math.PI) * 0.8 + k * 0.12;
         if (a.t > 4) this.anims.splice(i, 1);
       }
     }
@@ -124,7 +139,7 @@ export class Dig {
 
   async run() {
     if (this.busy) return;
-    if (this.spent) this.prepare();
+    if (this.spent) this.prepare(true);
     this.busy = true;
     const g = this.game, st = saves.state;
     const c = this.A.dig, spot = this.A.digSpot;
@@ -135,14 +150,15 @@ export class Dig {
     const firstDig = st.progress.digs === 0;
     if (firstDig) await g.say(['Something big is buried under this dirt!', 'Each challenge you try clears one square. Let’s dig!']);
     for (let i = 0; i < this.tiles.length; i++) {
+      if (this.tiles[i].userData.cleared) continue; // picking up a dig that was cut short
       const p = firstDig ? g.engine.next({ ids: FIRST_DIG }) : g.engine.next({});
       const res = await g.card.ask(p, { count: `Square ${i + 1} of ${this.tiles.length}`, extra: this.tilesHTML(i) });
       g.recordAnswer(p, res);
       this.clearTile(i);
-      await sleep(350);
+      await g.wait(350);
     }
     g.card.hide();
-    await sleep(500);
+    await g.wait(500);
     // The reveal.
     const f = FOSSILS.find((x) => x.id === this.fossilId);
     const isNew = !st.progress.fossils.includes(f.id);
@@ -151,6 +167,7 @@ export class Dig {
     const a0 = Math.atan2(camPos.z - c.z, camPos.x - c.x);
     const center = new THREE.Vector3(c.x, c.y + 0.2, c.z);
     const pos = new THREE.Vector3();
+    g.startBlend(0.5); // ease from the held view into the orbit
     await g.cam.play({
       duration: 5,
       path: (e) => {
