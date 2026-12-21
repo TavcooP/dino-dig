@@ -1,0 +1,22 @@
+{
+  "name": "dino-dig",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dino Dig: Fossil Isle. A 3D dinosaur adventure that teaches 4th grade math.",
+  "type": "module",
+  "scripts": {
+    "vendor": "node tools/vendor.mjs",
+    "serve": "node tools/serve.mjs",
+    "test:shots": "node tools/harness.mjs",
+    "test:math": "node tools/test-math.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/atkinson-hyperlegible": "5.3.1",
+    "@fontsource/lexend": "5.3.1",
+    "@fontsource/opendyslexic": "5.3.1",
+    "@gltf-transform/core": "4.2.1",
+    "@gltf-transform/functions": "4.2.1",
+    "esbuild": "0.25.12",
+    "three": "0.187.0"
+  }
+}

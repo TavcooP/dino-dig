@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>World check</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#222;overflow:hidden}canvas{display:block}#info{position:fixed;left:8px;top:8px;color:#fff;font:13px monospace;white-space:pre;text-shadow:0 1px 2px #000}</style>
+<script type="importmap">{"imports":{"three":"../../vendor/three/build/three.webgpu.js","three/webgpu":"../../vendor/three/build/three.webgpu.js","three/tsl":"../../vendor/three/build/three.tsl.js","three/addons/":"../../vendor/three/addons/"}}</script>
+</head><body><canvas id="c"></canvas><div id="info">loading</div>
+<script type="module">
+import * as THREE from 'three/webgpu';
+import { createRenderer, Post } from '../../src/engine/renderer.js';
+import { Sky } from '../../src/world/sky.js';
+import { Terrain } from '../../src/world/terrain.js';
+import { makeWater } from '../../src/world/water.js';
+import { assets } from '../../src/engine/assets.js';
+import { Flora } from '../../src/world/flora.js';
+const q = new URLSearchParams(location.search);
+const info = document.getElementById('info');
+const t0 = performance.now();
+const { renderer, backend } = await createRenderer(document.getElementById('c'), { forceWebGL: q.has('webgl') });
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.toneMappingExposure = parseFloat(q.get('exp') || '1.3');
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(parseFloat(q.get('fov') || '55'), innerWidth / innerHeight, 0.5, 3000);
+const P = (k, d) => parseFloat(q.get(k) ?? d);
+const sky = new Sky(scene, renderer);
+sky.setShadowQuality(2048, P('sr', 90));
+const terrain = new Terrain();
+const t1 = performance.now();
+const T = {};
+for (const k of ['grass', 'dirt', 'rock', 'litter']) T[k] = await assets.texture(`../../assets/textures/${k}.jpg`);
+T.groundN = await assets.texture('../../assets/textures/ground_n.jpg', { srgb: false });
+T.rockN = await assets.texture('../../assets/textures/rock_n.jpg', { srgb: false });
+const waterN = await assets.texture('../../assets/textures/water_n.jpg', { srgb: false });
+const tg = await terrain.buildMeshes(T);
+scene.add(tg);
+scene.add(makeWater(terrain, waterN, sky.envTarget.texture));
+for (const k of ['fern', 'palm', 'broadleaf', 'canopy']) T[k] = await assets.texture(`../../assets/textures/${k}.png`);
+T.bark = await assets.texture('../../assets/textures/bark.jpg');
+T.barkN = await assets.texture('../../assets/textures/bark_n.jpg', { srgb: false });
+let flora = null, tf0 = performance.now();
+if (!q.has('noflora')) { flora = new Flora(scene, terrain, T, sky, { foliage: P('fol', 1) }); await flora.build(); }
+const tf1 = performance.now();
+const t2 = performance.now();
+const x = P('x', -3), z = P('z', 97);
+const y = terrain.heightAt(x, z) + P('h', 1.7);
+cam.position.set(x, y, z);
+const lx = P('lx', -30), lz = P('lz', -60);
+cam.lookAt(lx, terrain.heightAt(lx, lz) + P('ly', 0), lz);
+sky.update(new THREE.Vector3(x, y, z).add(new THREE.Vector3(lx - x, 0, lz - z).normalize().multiplyScalar(50)), cam.position);
+const post = new Post(renderer, scene, cam);
+post.configure({ bloom: true, aa: 'fxaa' });
+let frames = 0, tf = performance.now();
+const pp = new THREE.Vector3(x, terrain.heightAt(x, z), z);
+renderer.setAnimationLoop(() => { flora?.update(cam, pp); post.render(); frames++; });
+setTimeout(() => {
+  const fps = frames / ((performance.now() - tf) / 1000);
+  info.textContent = `${backend} flora ${(tf1 - tf0).toFixed(0)}ms ${flora ? JSON.stringify(flora.counts) : ''}\nheights ${(t1 - t0).toFixed(0)}ms meshes ${(t2 - t1).toFixed(0)}ms fps ${fps.toFixed(1)} tris ${renderer.info.render.triangles} calls ${renderer.info.render.drawCalls}`;
+  renderer.setAnimationLoop(null);
+  flora?.update(cam, pp);
+  post.render();
+  setTimeout(() => { window.__ready = true; }, 300);
+}, 2500);
+</script></body></html>
