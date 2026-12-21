@@ -33,7 +33,7 @@ for (let i = 0; i < 30; i++) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(3, 32, 16), new THREE.MeshStandardNodeMaterial({ color: [0xbbbbbb, 0x557733, 0x996644][i % 3], roughness: 0.6 }));
   m.position.set((i % 6) * 25 - 70, 3, -Math.floor(i / 6) * 60 - 10); m.castShadow = m.receiveShadow = true; scene.add(m);
 }
-const g = await new GLTFLoader().loadAsync('../../assets/models/dinos/triceratops.glb');
+const g = await (await import('../../src/engine/assets.js')).assets.gltf('../../assets/models/dinos/triceratops.json');
 g.scene.scale.setScalar(0.45); g.scene.position.set(-6, 0, 10); g.scene.rotation.y = 0.8;
 g.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
 scene.add(g.scene);

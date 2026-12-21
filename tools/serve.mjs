@@ -28,6 +28,9 @@ export function startServer(port = 8080, root = path.resolve(here, '..')) {
           'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
           'Content-Length': st.size,
           'Cache-Control': 'no-cache',
+          // CSP=1 approximates the claude.ai artifact host's policy (own files, inline scripts,
+          // data:/blob: images and media, no fetch to other hosts or data: URLs) to catch blocked loads.
+          ...(process.env.CSP ? { 'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:" } : {}),
         });
         fs.createReadStream(file).pipe(res);
       });

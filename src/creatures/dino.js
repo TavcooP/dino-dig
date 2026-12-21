@@ -13,19 +13,19 @@ import { clamp, damp, wrapAngle } from '../engine/util.js';
 // Native model sizes are large (Quaternius units); scale brings them to life size.
 export const SPECIES = {
   triceratops: {
-    name: 'Triceratops', file: 'triceratops.glb', scale: 0.4, height: 9.43,
+    name: 'Triceratops', file: 'triceratops.json', scale: 0.4, height: 9.43,
     walk: 1.7, run: 5.5, turn: 0.9, len: 8, bodyR: 0.15, voice: 'low',
     skin: { freq: 1.6, belly: [0.72, 0.62, 0.48], gain: 1.45 },
     tints: [[1, 1, 1], [1.08, 1.0, 0.9], [0.92, 0.98, 1.05]],
   },
   parasaurolophus: {
-    name: 'Parasaurolophus', file: 'parasaurolophus.glb', scale: 0.74, height: 5.68,
+    name: 'Parasaurolophus', file: 'parasaurolophus.json', scale: 0.74, height: 5.68,
     walk: 1.9, run: 6.5, turn: 1.1, len: 9, bodyR: 0.1, voice: 'horn',
     skin: { freq: 2.4, belly: [0.78, 0.74, 0.55], gain: 1.4 },
     tints: [[1, 1, 1], [1.1, 1.0, 0.85], [0.95, 1.05, 0.95]],
   },
   apatosaurus: {
-    name: 'Apatosaurus', file: 'apatosaurus.glb', scale: 0.6, height: 11.68,
+    name: 'Apatosaurus', file: 'apatosaurus.json', scale: 0.6, height: 11.68,
     walk: 1.6, run: 3.8, turn: 0.45, len: 28, bodyR: 0.085, voice: 'deep',
     skin: { freq: 0.75, belly: [0.66, 0.6, 0.5], gain: 1.6 },
     tints: [[1, 1, 1], [1.05, 1.0, 0.92], [0.94, 0.97, 1.02]],

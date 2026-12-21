@@ -27,7 +27,7 @@ const mixers = []; let info = '';
 const dir = q.get('dir') || '../../assets/models/dinos/';
 let x = -names.length * 6;
 for (const n of names) {
-  const g = await loader.loadAsync(dir + n + '.glb');
+  const g = q.get('dir') ? await loader.loadAsync(dir + n + '.glb') : await (await import('../../src/engine/assets.js')).assets.gltf(dir + n.toLowerCase() + '.json');
   const box = new THREE.Box3().setFromObject(g.scene);
   g.scene.position.x = x; x += 14;
   scene.add(g.scene);
