@@ -2,6 +2,7 @@
 // jump and idle, plus the movement controller (camera-relative, stays on walkable ground).
 import * as THREE from 'three/webgpu';
 import { clamp, damp, wrapAngle, TAU } from '../engine/util.js';
+import { mergeRigidParts } from '../engine/merge.js';
 import { WATER_LEVEL } from '../world/layout.js';
 
 const COLORS = {
@@ -128,6 +129,7 @@ export class Ranger {
     this.armR = arm(-1);
     // Soft blob shadow helps read the jump height.
     this.root.traverse((o) => { if (o.isMesh) o.receiveShadow = false; });
+    this.mergeInfo = mergeRigidParts(this.root); // ~30 primitives -> one mesh per joint
   }
 
   /** Puts the ranger at a spot facing a heading. */

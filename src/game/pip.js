@@ -3,6 +3,7 @@
 // the ranger, chatters while talking, and flies between spots with flapping wings.
 import * as THREE from 'three/webgpu';
 import { clamp, damp, lerp, smooth, wrapAngle, TAU } from '../engine/util.js';
+import { mergeRigidParts } from '../engine/merge.js';
 
 const mat = (c, r = 0.7) => new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(c), roughness: r, metalness: 0 });
 
@@ -114,6 +115,7 @@ export class Pip {
       const toes = mesh(new THREE.BoxGeometry(0.05, 0.015, 0.07), g.foot, s * 0.05, 0.0, 0.035);
       this.root.add(toes);
     }
+    this.mergeInfo = mergeRigidParts(this.root); // ~20 primitives -> one mesh per moving part
   }
 
   /** Sits at a point (a perch top), facing a heading. */

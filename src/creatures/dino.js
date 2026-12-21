@@ -4,8 +4,9 @@
 import * as THREE from 'three/webgpu';
 import {
   uniform, positionGeometry, vec3, float, mix, smoothstep, normalView, positionView, normalize, dot,
-  pow, max, mx_worley_noise_float, mx_noise_float, color,
+  pow, max, mx_worley_noise_float, mx_noise_float, attribute,
 } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { assets } from '../engine/assets.js';
 import { clamp, damp, wrapAngle } from '../engine/util.js';
@@ -40,15 +41,14 @@ export async function loadSpecies(base = 'assets/models/dinos/') {
     const gltf = await assets.gltf(base + def.file);
     const scene = gltf.scene;
     const tint = uniform(new THREE.Color(1, 1, 1)).onObjectUpdate(({ object }) => object.userData.tint || WHITE);
-    const mats = new Map();
+    const mat = skinMaterial(def, tint);
+    mergeParts(scene, def);
     scene.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = true;
       o.receiveShadow = true;
       o.frustumCulled = false; // skinned bounds do not follow the animation
-      const src = o.material;
-      if (!mats.has(src)) mats.set(src, skinMaterial(src, def, tint));
-      o.material = mats.get(src);
+      o.material = mat;
     });
     const clips = {};
     for (const c of gltf.animations) clips[c.name] = c;
@@ -58,10 +58,42 @@ export async function loadSpecies(base = 'assets/models/dinos/') {
 
 const WHITE = new THREE.Color(1, 1, 1);
 
-function skinMaterial(src, def, tint) {
+/**
+ * Merges the 2-4 skinned parts of each model (body, horns, eyes...) into one mesh, so each
+ * dinosaur is one draw call. Each part's base colour moves into a per-vertex colour.
+ */
+function mergeParts(scene, def) {
+  const groups = new Map();
+  scene.traverse((o) => { if (o.isSkinnedMesh) { if (!groups.has(o.parent)) groups.set(o.parent, []); groups.get(o.parent).push(o); } });
+  for (const [parent, parts] of groups) {
+    const first = parts[0];
+    const geos = parts.map((m) => {
+      const g = m.geometry.clone();
+      const n = g.attributes.position.count, c = m.material.color.clone().multiplyScalar(def.skin.gain);
+      const arr = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) arr.set([c.r, c.g, c.b], i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'skinIndex', 'skinWeight', 'color'].includes(k)) g.deleteAttribute(k);
+      return g;
+    });
+    const same = parts.every((m) => m.skeleton === first.skeleton && m.bindMatrix.equals(first.bindMatrix) && m.matrix.equals(first.matrix));
+    const merged = same && mergeGeometries(geos, false);
+    if (!merged) { parts.forEach((m, i) => { m.geometry.dispose(); m.geometry = geos[i]; }); continue; } // keep the parts, coloured
+    const mesh = new THREE.SkinnedMesh(merged, first.material);
+    mesh.name = first.name;
+    mesh.matrix.copy(first.matrix);
+    mesh.matrix.decompose(mesh.position, mesh.quaternion, mesh.scale);
+    parent.add(mesh);
+    mesh.bind(first.skeleton, first.bindMatrix);
+    for (const m of parts) { parent.remove(m); m.geometry.dispose(); }
+    for (const g of geos) g.dispose();
+  }
+}
+
+function skinMaterial(def, tint) {
   const m = new THREE.MeshStandardNodeMaterial();
-  m.name = `${def.name}-${src.name}`;
-  const base = color(src.color.clone().multiplyScalar(def.skin.gain));
+  m.name = def.name;
+  const base = attribute('color', 'vec3');
   const p = positionGeometry; // bind pose: the pattern stays put on the body while it moves
   const f = def.skin.freq;
   const cells = mx_worley_noise_float(p.mul(f));
