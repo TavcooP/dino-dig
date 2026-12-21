@@ -38,13 +38,13 @@ The goal is "AAA vibes": the feel of Jurassic Park / Jurassic World and ARK, wit
 
 ## Status and next step (updated Dec 21, 2026)
 
-Everything is pushed on branch `claude/serene-cerf-py2086` (no PR yet).
+All work through Dec 21 is merged into `main`; the old work branch, `claude/serene-cerf-py2086`, was merged by pull request. **Starting a new session:** check out `main`, make a new branch for the next step, and pick up at "Next, in order" below.
 
 - **Phase 0 is done:** vendored three.js r187 and fonts, a WebGPU renderer with WebGL 2 fallback and post effects, a quality governor, local saves with save codes, and an asset loader.
 - **The Phase 1 slice is playable:** title, then Dr. Pip's intro, the jungle trail, the sunset reveal over the Apatosaurus herd, Ranger Camp, Baby Pen feeding (division by dealing berries out), the Dig Site (six mixed problems uncover a fossil), then free play. The math engine has 30 grade-4 skills and hint tiers. There is read-aloud (on-device voices only), a Field Guide, and settings and save menus.
 - **Code review fixes are in (Dec 21):** crash-safe story beats (`Game.guard`), the ranger walks to activities, the menu pauses activities, the fossil glow no longer needs an extra light, the frill is fixed, bad values fall back safely, and input, audio and speech issues are fixed. The feeding smoke test passes. The dig flow and WebGL haven't been re-tested since.
 - **Docs:** `README.md` and `docs/CREDITS.md` (assets and licenses verified).
-- **Dec 21, later:** the dig flow and WebGL are re-tested at 390×844 (all pass). Fixed the dig card on phones: the six squares now sit in one short row, so the question shows. Main is still only the setup commit; all work is on this branch.
+- **Dec 21, later:** the dig flow and WebGL are re-tested at 390×844 (all pass). Fixed the dig card on phones: the six squares now sit in one short row, so the question shows.
 - **Playable artifact (private to the owner):** https://claude.ai/artifact/WVsARuDXuFPGEQKYYL4V5U (slug `eee0c2af-1d6f-4621-9080-686f93ece9bb`). To update it, run `publish_files` with that slug and the current version (`get_artifact`); patch mode keeps the other files, so list only the changed ones, using the same paths as in the repo. The host doesn't serve `.glb`, so the models ship as embedded glTF JSON (`assets/models/dinos/*.json`, from `tools/glb-json.mjs`), and `assets.gltf()` rebuilds the GLB in memory.
 
 - **Step 3 (performance) is done:** each dinosaur's parts merge into one skinned mesh at load (`mergeParts` in `src/creatures/dino.js`), and the Ranger and Pip merge into one mesh per moving joint (`src/engine/merge.js`). Free play went from 423 to 294 draw calls. Triangles are still about 1.0M; the biggest are grass (about 257k) and canopy trunks (about 109k), so cut those next if phones struggle.
