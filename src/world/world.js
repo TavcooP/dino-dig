@@ -99,10 +99,17 @@ export class World {
       const dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz), min = c.r + radius;
       if (d < min && d > 1e-4) { pos.x = c.x + (dx / d) * min; pos.z = c.z + (dz / d) * min; }
     }
+    // Dinosaurs: a capsule along the body (so the ranger can walk near a long neck or tail).
     for (const h of Object.values(this.herds)) {
       for (const m of h.members) {
-        const dx = pos.x - m.x, dz = pos.z - m.z, d = Math.hypot(dx, dz), min = m.radius * 0.75 + radius;
-        if (d < min && d > 1e-4) { pos.x = m.x + (dx / d) * min; pos.z = m.z + (dz / d) * min; }
+        if (Math.abs(pos.x - m.x) > m.radius + radius + 2 || Math.abs(pos.z - m.z) > m.radius + radius + 2) continue;
+        const def = m.dino.def, size = m.dino.size;
+        const half = def.len * size * 0.3, body = def.len * size * (def.bodyR ?? 0.1);
+        const hx = Math.sin(m.heading), hz = Math.cos(m.heading);
+        const t = Math.max(-half, Math.min(half, (pos.x - m.x) * hx + (pos.z - m.z) * hz));
+        const cx = m.x + hx * t, cz = m.z + hz * t;
+        const dx = pos.x - cx, dz = pos.z - cz, d = Math.hypot(dx, dz), min = body + radius;
+        if (d < min && d > 1e-4) { pos.x = cx + (dx / d) * min; pos.z = cz + (dz / d) * min; }
       }
     }
   }

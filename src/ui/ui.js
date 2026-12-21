@@ -274,7 +274,7 @@ export class UI {
       <div class="row"><span>Camera speed</span>${seg('cameraSpeed', [[0.6, 'Slow'], [1, 'Normal'], [1.5, 'Fast']])}</div>
       <div class="row"><span>Flip camera up/down</span>${seg('invertY', [[true, 'On'], [false, 'Off']])}</div>
       <div class="row"><span>Graphics</span>${seg('quality', [['auto', 'Auto'], ['high', 'High'], ['medium', 'Med'], ['low', 'Low']])}</div>
-      <div class="note" id="perfNote"></div>`;
+      <div class="note" id="perfNote">${esc(this.perfText?.() || '')}</div>`;
   }
 
   saveHTML() {

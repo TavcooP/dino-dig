@@ -32,6 +32,7 @@ export class ProblemCard {
    */
   ask(p, opts = {}) {
     const el = this.el;
+    this.current = p; // the problem on screen (read by tests)
     const first = !this.isOpen;
     this.isOpen = true;
     el.classList.remove('hidden');

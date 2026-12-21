@@ -394,7 +394,7 @@ function surfaceWeights(x, z, h, ny, concavity, splat, extra, k) {
   extra[k * 2] = clamp(0.5 + 0.5 * fbm(n3, x / 70, z / 70, 3) * 1.6) * (1 - 0.8 * forest);
   // AO: darker in dips, and much darker under the jungle canopy (blocks sky light).
   const dip = clamp(concavity * 0.35, -0.2, 0.5);
-  extra[k * 2 + 1] = clamp((1 - dip) * (1 - 0.62 * jf * (1 - ss(1.4, 0.4, pathD) * 0.3)) * (1 - 0.45 * forest), 0.15, 1);
+  extra[k * 2 + 1] = clamp((1 - dip) * (1 - 0.46 * jf * (1 - ss(1.4, 0.4, pathD) * 0.35)) * (1 - 0.45 * forest), 0.2, 1);
 }
 
 function makeMaterial(t) {
@@ -421,7 +421,7 @@ function makeMaterial(t) {
   const grassC = mix(grassA.mul(vec3(1.05, 1.0, 0.85)), grassA.mul(vec3(1.25, 1.05, 0.62)), smoothstep(0.45, 0.9, tint));
   let col = grassC;
   col = mix(col, dirtA, splat.x);
-  col = mix(col, litterA.mul(0.85), splat.w);
+  col = mix(col, litterA.mul(1.08), splat.w);
   col = mix(col, dirtA.mul(vec3(0.55, 0.5, 0.45)), splat.z); // wet mud near water
   col = mix(col, rockC.mul(vec3(1.0, 0.96, 0.92)), splat.y);
   mat.colorNode = col;

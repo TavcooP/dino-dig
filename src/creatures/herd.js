@@ -6,6 +6,8 @@ import { Dino } from './dino.js';
 import { rng, clamp, damp, wrapAngle, TAU } from '../engine/util.js';
 import { WATER_LEVEL } from '../world/layout.js';
 
+const _look = new THREE.Vector3();
+
 export class Herd {
   /**
    * @param world  { terrain, colliders, scene }
@@ -22,7 +24,8 @@ export class Herd {
     for (let i = 0; i < opts.count; i++) {
       const a = r() * TAU, d = Math.sqrt(r()) * this.home.r * 0.7;
       const size = opts.sizes ? opts.sizes[i] : 0.85 + r() * 0.3;
-      const dino = new Dino(opts.species, { baby: opts.baby, size, variant: i });
+      const species = opts.speciesList ? opts.speciesList[i] : opts.species;
+      const dino = new Dino(species, { baby: opts.baby, size, variant: opts.variants ? opts.variants[i] : i });
       const m = {
         dino, i, name: opts.names?.[i] ?? null,
         x: this.home.x + Math.cos(a) * d, z: this.home.z + Math.sin(a) * d,
@@ -88,11 +91,11 @@ export class Herd {
       }
       let sx = 0, sz = 0;
       for (const o of this.members) {
-        if (o === m) continue;
+        if (o === m || (m.hold && o.hold)) continue;
         const dx = m.x - o.x, dz = m.z - o.z, d = Math.hypot(dx, dz), min = (m.radius + o.radius) * 0.9;
         if (d < min && d > 0.001) { sx += (dx / d) * (min - d); sz += (dz / d) * (min - d); }
       }
-      for (const c of this.world.collidersNear(m.x, m.z, m.radius + 3)) {
+      for (const c of this.world.collidersNear(m.x, m.z, m.radius + 3, this.opts.zones !== false)) {
         const dx = m.x - c.x, dz = m.z - c.z, d = Math.hypot(dx, dz), min = c.r + m.radius * 0.6;
         if (d < min && d > 0.001) { sx += (dx / d) * (min - d) * 1.5; sz += (dz / d) * (min - d) * 1.5; }
       }
@@ -106,7 +109,7 @@ export class Herd {
       if (hd > lim * 0.85) want = Math.atan2(-hx2, -hz2);
       // Curious about the ranger: slow down and look; step back if very close.
       if (pd < 16 && !m.hold) {
-        dino.lookAt(new THREE.Vector3(player.x, player.y + 1.5, player.z), clamp((16 - pd) / 8));
+        dino.lookAt(_look.set(player.x, player.y + 1.5, player.z), clamp((16 - pd) / 8));
         if (pd < m.radius + 2.2) { sx += (m.x - player.x) / pd * 1.2; sz += (m.z - player.z) / pd * 1.2; }
         else if (m.state === 'walk') m.target = Math.min(m.target, dino.def.walk * 0.6 * Math.sqrt(dino.size));
       } else if (!m.lookOverride) dino.lookAt(null);
@@ -120,7 +123,8 @@ export class Herd {
         const fx = m.x - this.home.x, fz = m.z - this.home.z, fd = Math.hypot(fx, fz);
         if (fd > this.opts.fence) { m.x = this.home.x + (fx / fd) * this.opts.fence; m.z = this.home.z + (fz / fd) * this.opts.fence; }
       }
-      dino.graze += ((m.state === 'graze' ? 1 : 0) - dino.graze) * damp(1.5, dt);
+      const eating = m.state === 'graze' || (m.state === 'hold' && m.hold?.eat);
+      dino.graze += ((eating ? 1 : 0) - dino.graze) * damp(m.hold ? 3 : 1.5, dt);
       dino.speed = m.speed;
       dino.root.position.x = m.x;
       dino.root.position.z = m.z;

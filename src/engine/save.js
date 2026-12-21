@@ -77,11 +77,11 @@ class SaveSystem {
     this._timer = 0;
   }
 
-  load() {
+  load(hotData = null) {
     let raw = null;
     if (this.persistent) { try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; } }
     // claude.ai artifact pages can hand back a snapshot after a republish reload.
-    const hot = window.claude?.hot?.data?.save;
+    const hot = hotData?.save ?? window.claude?.hot?.data?.save;
     let parsed = null;
     try { parsed = raw ? JSON.parse(raw) : null; } catch (e) { parsed = null; }
     if (!parsed && hot) parsed = hot;

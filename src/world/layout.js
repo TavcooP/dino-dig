@@ -35,7 +35,7 @@ export const RIVERS = [
 // Herd home areas (centers the herds wander around).
 // The sauropods graze in front of the lake, right in view of the overlook.
 export const HERDS = {
-  apatosaurus: { x: -50, z: 2, r: 30 },
+  apatosaurus: { x: -40, z: 22, r: 22 },
   triceratops: { x: 100, z: -12, r: 32 },
   parasaurolophus: { x: -122, z: 18, r: 28 },
 };

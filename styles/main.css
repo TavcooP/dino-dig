@@ -169,3 +169,9 @@ svg.visual { width: 100%; max-height: 190px; height: auto; font-family: var(--fo
 #toast .t { background: var(--glass); border: 1px solid var(--amber); border-radius: 999px; padding: 10px 18px; font-weight: 700; font-size: 17px; animation: rise 0.3s ease-out; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
 #err { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; background: #0d0f0c; font-size: 18px; line-height: 1.5; }
 body.reduce-motion * { animation: none !important; transition: none !important; }
+
+/* Controls hide during cinematics, dialogs and activities. */
+#hud.busy .btn-jump, #hud.busy .btn-action, #hud.busy #marker, #hud.busy #stick { display: none; }
+#hud.busy #objective { opacity: 0.5; }
+/* Hearts and numbers that float up from the babies. */
+.floater { position: fixed; left: 0; top: 0; margin: -18px 0 0 -14px; font-size: 30px; color: #ff6b8a; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); pointer-events: none; z-index: 20; will-change: transform, opacity; }
