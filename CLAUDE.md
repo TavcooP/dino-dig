@@ -45,13 +45,12 @@ Everything is pushed on branch `claude/serene-cerf-py2086` (no PR yet).
 - **Code review fixes are in (Dec 21):** crash-safe story beats (`Game.guard`), the ranger walks to activities, the menu pauses activities, the fossil glow no longer needs an extra light, the frill is fixed, bad values fall back safely, and input, audio and speech issues are fixed. The feeding smoke test passes. The dig flow and WebGL haven't been re-tested since.
 - **Docs:** `README.md` and `docs/CREDITS.md` (assets and licenses verified).
 - **Dec 21, later:** the dig flow and WebGL are re-tested at 390×844 (all pass). Fixed the dig card on phones: the six squares now sit in one short row, so the question shows. Main is still only the setup commit; all work is on this branch.
-- **Playable artifact (private to the owner):** https://claude.ai/artifact/WVsARuDXuFPGEQKYYL4V5U (slug `eee0c2af-1d6f-4621-9080-686f93ece9bb`). To update it, run `publish_files` with that slug and the current version (`get_artifact`), and list every file again (paths as in the first publish). The host doesn't serve `.glb`, so the models ship as embedded glTF JSON (`assets/models/dinos/*.json`, from `tools/glb-json.mjs`), and `assets.gltf()` rebuilds the GLB in memory.
+- **Playable artifact (private to the owner):** https://claude.ai/artifact/WVsARuDXuFPGEQKYYL4V5U (slug `eee0c2af-1d6f-4621-9080-686f93ece9bb`). To update it, run `publish_files` with that slug and the current version (`get_artifact`); patch mode keeps the other files, so list only the changed ones, using the same paths as in the repo. The host doesn't serve `.glb`, so the models ship as embedded glTF JSON (`assets/models/dinos/*.json`, from `tools/glb-json.mjs`), and `assets.gltf()` rebuilds the GLB in memory.
 
-Next, in order (steps 1 and 2, re-test and publish, are done):
-3. Performance: about 400–450 draw calls and 0.9–1.1M triangles at the spawn view. The biggest wins:
-   - Merge each dinosaur's 2–4 primitives into one mesh with a per-vertex base color (`loadSpecies` in `src/creatures/dino.js`).
-   - Merge the Ranger's and Pip's ~50 small meshes into one mesh per moving part.
-   - Measure with `tools/flows/probe.mjs`.
+- **Step 3 (performance) is done:** each dinosaur's parts merge into one skinned mesh at load (`mergeParts` in `src/creatures/dino.js`), and the Ranger and Pip merge into one mesh per moving joint (`src/engine/merge.js`). Free play went from 423 to 294 draw calls. Triangles are still about 1.0M; the biggest are grass (about 257k) and canopy trunks (about 109k), so cut those next if phones struggle.
+- **Noticed, not yet fixed:** the dug-up fossil looks like a flat white cut-out in the reveal shot. It could use real bone shading or depth.
+
+Next, in order (steps 1–3 are done):
 4. Ambient life (fireflies in the jungle, birds over the valley) and a QA pass on the math-card picture hints (`src/ui/visuals.js`; preview page `tools/scenes/cards.html`). Helpers started both but stopped early, and only the preview page landed.
 5. Then Phase 2 from `docs/DESIGN.md`.
 
