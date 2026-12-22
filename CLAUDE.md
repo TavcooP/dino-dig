@@ -53,6 +53,8 @@ All work through Dec 21 is merged into `main`; the old work branch, `claude/sere
 - **Step 4 (ambient life and picture-hint QA) is done (Dec 21):** `src/world/ambient.js` adds fireflies (billboards in the jungle, fade out in the open, count follows the quality `foliage` setting) and three bird flocks circling the valley (one merged mesh, flapped on the CPU). It is 2 draw calls and works on WebGPU and WebGL 2. The picture hints in `src/ui/visuals.js` were fixed from the sheet check (`tools/scenes/cards.html?mode=sheet&levels=1,2,3&seeds=1-20`): 1,800 cards now show no cut-off, overlapping or too-small (under 11px) text. The place-value chart now uses H/T/O letters with period brackets, and the timeline shows 12 instead of 0 for the 12 o'clock hour.
 - **Birds are still small specks from the overlook.** If the owner wants them more noticeable, raise `size` or lower `lift` in `buildBirds`.
 
+- **Hosting (Dec 22):** `.github/workflows/pages.yml` deploys only the game files (5.6 MB: `index.html`, `styles/`, `src/`, `assets/`, `vendor/`) to GitHub Pages on each push to `main`. The bundle was loaded standalone in headless Chrome with no missing files or errors. It only works once the repo is public (free plan) and Settings > Pages > Source is "GitHub Actions"; this session can't change either. No CC-BY assets are used, so no credits screen is needed yet. Until then, the claude.ai artifact (private) is the playable link.
+
 Next, in order (steps 1–4 are done):
 5. Phase 2 from `docs/DESIGN.md`. Smaller loose ends first if wanted: the fossil looks flat in the reveal shot, and trim grass and canopy trunk triangles if phones struggle.
 
