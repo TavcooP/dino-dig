@@ -6,6 +6,7 @@ import { Terrain, jungleFactor, distToPaths, valleyQ } from './terrain.js';
 import { makeWater } from './water.js';
 import { Flora } from './flora.js';
 import { Props } from './props.js';
+import { Ambient } from './ambient.js';
 import { assets } from '../engine/assets.js';
 import { SPOTS, HERDS, WATER_LEVEL } from './layout.js';
 import { loadSpecies } from '../creatures/dino.js';
@@ -47,6 +48,7 @@ export class World {
     const cfg = this.quality.config;
     this.flora = new Flora(this.scene, this.terrain, T, this.sky, { foliage: cfg.foliage, grassMax: cfg.foliage < 0.6 ? 18000 : 30000 });
     await this.flora.build();
+    this.ambient = new Ambient(this.scene, this.terrain, this.quality);
     await step('Setting up camp', 0.68);
     this.props = new Props(this.scene, this.terrain, T).build();
     for (const c of [...this.flora.colliders, ...this.props.colliders]) this.addCollider(c);
@@ -134,6 +136,7 @@ export class World {
     this.sky.update(focus, camera.position);
     this.flora.update(camera, focus);
     this.props.update(this.time);
+    this.ambient.update(dt, focus, jungleFactor(focus.x, focus.z));
     const p = player ? player.position : null;
     for (const h of Object.values(this.herds)) h.update(dt, p, camera);
   }
